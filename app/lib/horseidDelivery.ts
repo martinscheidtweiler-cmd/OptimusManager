@@ -6,6 +6,6 @@ export async function sendHorseIdAfterMove(requestId:string):Promise<string>{
  const response=await fetch('/api/horseid-report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({requestId})})
  const result=await response.json()
  if(!response.ok)return ' | HorseID report not sent: '+(result.error||'unknown error')
- return result.sent?' | HorseID test email accepted for delivery.'+(result.warning?' '+result.warning:''):''
+ return result.sent?' | HorseID email accepted for delivery.'+(result.warning?' '+result.warning:''):''
  }catch{return ' | HorseID report not sent: connection failed.'}
 }

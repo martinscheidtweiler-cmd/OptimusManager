@@ -8,6 +8,7 @@ import TodayTab from '@/app/components/TodayTab/TodayTab'
 import HorsesTab from '@/app/components/HorsesTab/HorsesTab'
 import VetTab from '@/app/components/VetTab/VetTab'
 import EarthTab from '@/app/components/EarthTab/EarthTab'
+import MoveDialog from '@/app/components/MoveDialog/MoveDialog'
 import PlaceTab from '@/app/components/PlaceTab/PlaceTab'
 import FarrierTab from '@/app/components/FarrierTab/FarrierTab'
 import StockTab from '@/app/components/StockTab/StockTab'
@@ -48,6 +49,8 @@ export default function ManagerModules(){
  const [farrierKey,setFarrierKey]=useState(0)
  const [farrierInitialHorseId,setFarrierInitialHorseId]=useState<string|null>(null)
  const [mobileMoreOpen,setMobileMoreOpen]=useState(false)
+ const [move,setMove]=useState<{horseId?:string}|null>(null)
+ const [moveVersion,setMoveVersion]=useState(0)
 
  useEffect(()=>{
   let live=true
@@ -109,10 +112,10 @@ export default function ManagerModules(){
  function renderModule(){
   switch(active){
    case 'Today':return <TodayTab/>
-   case 'Horses':return <HorsesTab onVetQuickAction={openHorseCare}/>
+   case 'Horses':return <HorsesTab key={moveVersion} onVetQuickAction={openHorseCare} onMoveHorse={id=>setMove({horseId:id})}/>
    case 'Vet':return <VetTab key={vetKey} initialRequest={vetRequest}/>
-   case 'Place':return <PlaceTab/>
-   case 'Earth':return <EarthTab/>
+   case 'Place':return <PlaceTab key={moveVersion} onMove={()=>setMove({})}/>
+   case 'Earth':return <EarthTab key={moveVersion}/>
    case 'Farrier':return <FarrierTab key={farrierKey} initialHorseId={farrierInitialHorseId || undefined}/>
    case 'Stock':return <StockTab/>
    case 'HorseID':return <HorseIdTab/>
@@ -131,7 +134,7 @@ export default function ManagerModules(){
      <div className="td-sidefoot"><strong>{name}</strong><small>Beheerder</small><button className="td-logout" type="button" onClick={()=>void signOut()}>Uitloggen</button></div>
    </aside>
    <div className="td-shell">
-     <header className="td-topbar"><div className="td-topbar-title"><span className="td-topbar-eyebrow">STAL OPTIMUS / BEHEER</span><strong>{activeLabel}</strong></div><div className="td-user"><div className="td-language-slot" data-language-slot></div><a className="td-quick-action" href="/move">Paarden verplaatsen</a><span>{name}</span><div className="td-avatar td-desktop-avatar">{name.slice(0,2).toUpperCase()}</div><button className="td-avatar td-mobile-avatar" type="button" aria-label="Open menu" onClick={()=>setMobileMoreOpen(true)}>{name.slice(0,2).toUpperCase()}</button></div></header>
+     <header className="td-topbar"><div className="td-topbar-title"><span className="td-topbar-eyebrow">STAL OPTIMUS / BEHEER</span><strong>{activeLabel}</strong></div><div className="td-user"><div className="td-language-slot" data-language-slot></div><button type="button" className="td-quick-action" onClick={()=>setMove({})}>Move horses</button><span>{name}</span><div className="td-avatar td-desktop-avatar">{name.slice(0,2).toUpperCase()}</div><button className="td-avatar td-mobile-avatar" type="button" aria-label="Open menu" onClick={()=>setMobileMoreOpen(true)}>{name.slice(0,2).toUpperCase()}</button></div></header>
      <nav className="td-mobile-nav" aria-label="Mobiele navigatie">
        {mobilePrimary.map(m=><button key={m.key} type="button" className={active===m.key?'active':''} aria-current={active===m.key?'page':undefined} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span><small>{m.label}</small></button>)}
        <button type="button" className={mobileMoreActive||mobileMoreOpen?'active':''} aria-expanded={mobileMoreOpen} aria-haspopup="dialog" onClick={()=>setMobileMoreOpen(true)}><span>•••</span><small>Meer</small></button>
@@ -146,11 +149,12 @@ export default function ManagerModules(){
            {mobileSecondary.map(m=><button key={m.key} type="button" className={active===m.key?'active':''} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span><strong>{m.label}</strong><span className="td-mobile-link-arrow">›</span></button>)}
          </nav>
          <div className="td-mobile-settings"><span>Taal</span><div className="td-mobile-language-slot" data-language-slot-mobile /></div>
-         <a className="td-mobile-move-link" href="/move">↔ <span>Paarden verplaatsen</span><b>›</b></a>
+         <button type="button" className="td-mobile-move-link" onClick={()=>{setMobileMoreOpen(false);setMove({})}}>↔ <span>Move horses</span><b>›</b></button>
          <button className="td-mobile-logout" type="button" onClick={()=>void signOut()}>Uitloggen</button>
        </section>
      </div>}
      <main className="td-container">{renderModule()}</main>
+     {move&&<MoveDialog initialHorseId={move.horseId} onClose={()=>setMove(null)} onMoved={()=>setMoveVersion(v=>v+1)}/>}
    </div>
  </div>
 }

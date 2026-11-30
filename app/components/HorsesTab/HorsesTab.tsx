@@ -1,7 +1,6 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabaseClient'
 import styles from './HorsesTab.module.css'
 
@@ -82,10 +81,11 @@ type QuickCareMenu = 'Vaccinations' | 'Deworming' | 'Visits' | 'Farrier'
 
 export default function HorsesTab({
   onVetQuickAction,
+  onMoveHorse,
 }: {
+  onMoveHorse?: (id:string)=>void
   onVetQuickAction?: (menu: QuickCareMenu, horseId: string, vaccineType?: VaccineType) => void
 }) {
-  const router = useRouter()
 
   const [horses, setHorses] = useState<Horse[]>([])
   const [loading, setLoading] = useState(true)
@@ -560,7 +560,7 @@ export default function HorsesTab({
 
           <div className={styles.profileActions}>
             <button className={styles.profileAddButton} onClick={() => onVetQuickAction?.('Visits', selectedHorse.id)}>+ Add record</button>
-            <button className={styles.printButton} onClick={() => router.push(`/move?horse=${encodeURIComponent(selectedHorse.id)}`)}>↔ Move horse</button>
+            <button className={styles.printButton} onClick={() => onMoveHorse?.(selectedHorse.id)}>↔ Move horse</button>
             <button className={styles.primaryButton} onClick={() => openHorseEdit(selectedHorse)}>Edit horse</button>
             {selectedHorse.active === false ? <button type="button" className={styles.archiveButton} onClick={() => void restoreHorse(selectedHorse)} disabled={archivingHorseId === selectedHorse.id}>{archivingHorseId === selectedHorse.id ? 'Restoring…' : 'Restore horse'}</button> : <button type="button" className={styles.archiveButton} onClick={() => void archiveHorse(selectedHorse)} disabled={archivingHorseId === selectedHorse.id}>{archivingHorseId === selectedHorse.id ? 'Removing…' : 'Remove horse'}</button>}
           </div>
@@ -614,7 +614,7 @@ export default function HorsesTab({
         <div className={`${styles.quickActions} ${styles.noPrint}`}>
           <strong>Quick actions</strong>
           <button type="button" className={styles.quickPrimary} onClick={() => onVetQuickAction?.('Visits', selectedHorse.id)}>+ Log care</button>
-          <button type="button" onClick={() => router.push(`/move?horse=${encodeURIComponent(selectedHorse.id)}`)}>↔ Move horse</button>
+          <button type="button" onClick={() => onMoveHorse?.(selectedHorse.id)}>↔ Move horse</button>
           <button type="button" onClick={() => { setNoteEditing(true); setNoteFeedback('') }}>＋ Add note</button>
         </div>
 
@@ -727,7 +727,7 @@ export default function HorsesTab({
 
                 <div className={styles.rowActions}>
                   <button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(horse)}>Edit</button>
-                  <button type="button" className={styles.rowActionButton} onClick={() => router.push(`/move?horse=${encodeURIComponent(horse.id)}`)}>Move</button>
+                  <button type="button" className={styles.rowActionButton} onClick={() => onMoveHorse?.(horse.id)}>Move</button>
                   {horse.active === false ? <button type="button" className={styles.rowActionButton} onClick={() => void restoreHorse(horse)} disabled={archivingHorseId === horse.id}>{archivingHorseId === horse.id ? 'Restoring…' : 'Restore'}</button> : <button type="button" className={styles.rowRemoveButton} onClick={() => void archiveHorse(horse)} disabled={archivingHorseId === horse.id}>{archivingHorseId === horse.id ? 'Removing…' : 'Remove'}</button>}
                 </div>
               </div>

@@ -20,7 +20,7 @@ function getDraggedHorseIds(e:DragEvent):string[]{
  return e.dataTransfer.getData('text/plain').split(',').map(x=>x.trim()).filter(Boolean)
 }
 
-export default function PlaceTab(){
+export default function PlaceTab({onMove}:{onMove?:()=>void}){
  const [sites,setSites]=useState<Site[]>([])
  const [activeSlug,setActiveSlug]=useState('')
  const [loading,setLoading]=useState(true)
@@ -56,7 +56,7 @@ export default function PlaceTab(){
  return <div className="place-tab-shell">
   <div className="place-tab-hero">
    <div><span className="place-tab-kicker">STAL & WEIDES</span><h2 className="place-tab-title">Locaties</h2><p className="place-tab-subtitle">Waar staan de paarden? Bekijk de weides, stallen en actuele bezetting.</p>
-    <a className="place-quick-link" href="/move">Paarden snel verplaatsen</a>
+    <button type="button" className="place-quick-link" onClick={onMove}>Move horses</button>
    </div>
    <div className="place-tab-hero-stats">
     <div className="place-tab-stat-card"><span>Actieve sites</span><strong>{sites.length}</strong></div>

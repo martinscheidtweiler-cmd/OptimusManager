@@ -54,6 +54,20 @@ export default function EarthTab(){
  function cancelDrag(){drag.current=null;if(frame.current!==null){cancelAnimationFrame(frame.current);frame.current=null}if(layer.current)layer.current.style.transform=''}
  function up(e:ReactPointerEvent<HTMLDivElement>){const d=drag.current;cancelDrag();if(!d)return;if(d.moved){skipClick.current=true;setCenter([d.center[0]-(e.clientX-d.x)*d.scale,d.center[1]+(e.clientY-d.y)*d.scale]);return}if(!drawing)return;const rect=e.currentTarget.getBoundingClientRect();setDraft(p=>[...p,unproject(fromScreen(e.clientX-rect.left,e.clientY-rect.top))])}
  async function saveGeometry(){if(!current||draft.length<3)return;setBusy(true);setError('');try{const geometry={type:'Polygon',coordinates:[[...draft,draft[0]]]};const {data,error}=await supabase.from('place_units').update({map_points:geometry}).eq('id',current.id).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');setDrawing(false);setDraft([]);await refresh();setNotice('Terrein opgeslagen.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function removeUnit(){
+  if(!current||busy||counts(current.id).length)return;
+  const target=current;
+  if(!window.confirm('Remove '+target.name+' from the map? Its history will be preserved.'))return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const {error}=await supabase.rpc('optimus_archive_place_unit',{p_unit_id:target.id});
+   if(error)throw new Error(error.message);
+   setUnits(prev=>prev.filter(u=>u.id!==target.id));setUnitId('');setDrawing(false);setDraft([]);
+   setDestination(prev=>prev===target.id?'':prev);
+   setNotice(target.name+' removed.');
+   await refresh();
+  }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
+ }
  async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');setDrawing(true);setDraft([])}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  const tiles=useMemo(()=>{
@@ -104,6 +118,7 @@ export default function EarthTab(){
  {editing&&<div className="earth-add">
  <h3>Fields / boxes</h3><select value={unitId} onChange={e=>{const u=units.find(x=>x.id===e.target.value);if(u)focusUnit(u);else{setUnitId('');setDrawing(false);setDraft([])}}}><option value="">Choose field or box</option>{filtered.map(u=><option key={u.id} value={u.id}>{u.name} · {counts(u.id).length} {ring(u).length?'✓':'(not mapped)'}</option>)}</select>
  {current&&<button disabled={busy} onClick={()=>{setDraft([]);setDrawing(true)}}>Draw boundaries</button>}
+ {current&&<><button disabled={busy||counts(current.id).length>0} onClick={()=>void removeUnit()} style={{color:'#a32828',borderColor:'#d9b8b8'}}>Remove {current.name}</button>{counts(current.id).length>0&&<small>Move all horses out before removing this place.</small>}</>}
  {drawing&&<div className="earth-draw"><p>Click the corners on the map. Drag to navigate.</p><button onClick={()=>setDraft(p=>p.slice(0,-1))}>Undo point</button><button disabled={busy||draft.length<3} onClick={()=>void saveGeometry()}>Save boundaries</button><button onClick={()=>{setDrawing(false);setDraft([])}}>Cancel</button></div>}
  <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="New field or box"/><select value={newType} onChange={e=>setNewType(e.target.value)}><option value="pasture">Field</option><option value="stable">Stable / box</option></select><button disabled={busy||!newName.trim()} onClick={()=>void addUnit()}>Add</button></div>}
  </>}

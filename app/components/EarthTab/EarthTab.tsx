@@ -103,7 +103,32 @@ export default function EarthTab(){
  <div ref={layer} style={{position:'absolute',inset:0,willChange:'transform'}}>
  {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" onError={e=>{e.currentTarget.style.visibility="hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible"}} style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
  <svg width={size.w} height={size.h} className="earth-overlay">
- {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} style={selected.length>0&&u.id===previewUnit?.id?{fill:'#ffd54f88',stroke:'#ffcf33',strokeWidth:3}:undefined} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
+ {mapped.map(u=>{
+  const raw=ring(u);const vertices=raw.length>3&&raw[0][0]===raw[raw.length-1][0]&&raw[0][1]===raw[raw.length-1][1]?raw.slice(0,-1):raw;
+  const p=vertices.map(v=>toScreen(project(v)));const m=middle(p);
+  const hs=counts(u.id),stable=u.unit_type==='stable',highlight=selected.length>0&&u.id===previewUnit?.id,active=u.id===unitId;
+  const minX=Math.min(...p.map(v=>v[0])),maxX=Math.max(...p.map(v=>v[0])),minY=Math.min(...p.map(v=>v[1])),maxY=Math.max(...p.map(v=>v[1]));
+  const w=maxX-minX,h=maxY-minY;
+  if(maxX<0||minX>size.w||maxY<0||minY>size.h)return null;
+  const shapeStyle={fill:highlight?'#ffe29acc':stable?(hs.length?'#ffffffed':'#e5e5e5dc'):'#ffffff28',stroke:highlight?'#e7b72b':active?'#151515':'#fff',strokeWidth:highlight?3:active?2.5:1.6,strokeLinejoin:'round' as const};
+  const subtitle=hs.length===1?hs[0].horse_name:hs.length+' horses';
+  const showCard=stable&&zoom>=18&&w>=36&&h>=26;
+  const cardW=Math.min(w-6,220),cardH=Math.min(h-6,64);
+  const titleSize=Math.min(15,Math.max(8,cardW/8),cardH*.30);
+  const subSize=Math.min(12,Math.max(7,cardW/10),cardH*.25);
+  const fit=(s:string,n:number)=>s.length>n?s.slice(0,Math.max(1,n-1))+'…':s;
+  return <g key={u.id} style={{pointerEvents:'auto',cursor:'pointer'}} role="button" tabIndex={0} aria-label={occupancyLabel(u.name,hs)} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!drawing){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}}>
+  <title>{occupancyLabel(u.name,hs)}</title>
+  <polygon points={p.map(v=>v.join(',')).join(' ')} className={active?'earth-poly active':'earth-poly'} style={shapeStyle}/>
+  {showCard&&<g pointerEvents="none">
+   <rect x={m[0]-cardW/2} y={m[1]-cardH/2} width={cardW} height={cardH} rx={Math.min(7,cardH/5)} fill={highlight?'#fff1c1':hs.length?'#fff':'#ebebeb'} fillOpacity={.97} stroke={active?'#151515':'#ffffff'} strokeWidth={active?1.8:1}/>
+   <rect x={m[0]-cardW/2+4} y={m[1]-cardH/2+5} width={2.5} height={Math.max(1,cardH-10)} rx={1} fill={highlight?'#c99610':hs.length?'#171717':'#a4a4a4'}/>
+   <text x={m[0]+3} y={m[1]-cardH*.12} textAnchor="middle" dominantBaseline="middle" style={{fill:'#171717',stroke:'none',fontSize:titleSize,fontWeight:700}}>{fit(u.name,Math.floor((cardW-14)/(titleSize*.56)))}</text>
+   <text x={m[0]+3} y={m[1]+cardH*.24} textAnchor="middle" dominantBaseline="middle" style={{fill:'#555',stroke:'none',fontSize:subSize,fontWeight:500}}>{fit(subtitle,Math.floor((cardW-14)/(subSize*.56)))}</text>
+  </g>}
+  {!showCard&&zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:stable?9:12}}>{stable?u.name:occupancyLabel(u.name,hs)}</text>}
+  </g>
+ })}
  {drawing&&draft.length>0&&<g><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</g>}
  </svg>
  {sites.filter(s=>zoom<17||!mapped.some(u=>u.site_id===s.id)).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}

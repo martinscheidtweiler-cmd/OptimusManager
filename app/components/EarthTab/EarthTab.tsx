@@ -137,7 +137,7 @@ export default function EarthTab(){
  })()}
  </g>}
  </svg>
- {zoom<15&&broechemSites.length>0&&(()=>{const v=toScreen(broechemCenter);return <button key="broechem-cluster" className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusBroechem()}}>Broechem</button>})()}
+ {zoom<15&&broechemSites.length>0&&(()=>{const v=toScreen(project(centers.broechem));return <button key="broechem-cluster" className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusBroechem()}}>Broechem</button>})()}
  {sites.filter(s=>(zoom>=15||s.horseid_establishment!=='Broechem')&&(zoom<17||!mapped.some(u=>u.site_id===s.id))).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}
  </div>
  <div className="earth-zoom" onPointerDown={e=>e.stopPropagation()}><button aria-label="Inzoomen" onClick={()=>setZoom(z=>Math.min(21,z+1))}>+</button><button aria-label="Uitzoomen" onClick={()=>setZoom(z=>Math.max(8,z-1))}>−</button></div>

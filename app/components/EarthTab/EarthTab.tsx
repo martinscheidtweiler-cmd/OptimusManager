@@ -20,10 +20,12 @@ export default function EarthTab(){
  const [center,setCenter]=useState<Point>(initial),[zoom,setZoom]=useState(12),[size,setSize]=useState({w:900,h:650})
  const [query,setQuery]=useState(''),[siteId,setSiteId]=useState(''),[unitId,setUnitId]=useState('')
  const [selected,setSelected]=useState<string[]>([]),[destination,setDestination]=useState(''),[preview,setPreview]=useState(''),[destinationOpen,setDestinationOpen]=useState(false),[destinationQuery,setDestinationQuery]=useState('')
+ const [drawMode,setDrawMode]=useState<'polygon'|'rectangle'>('polygon')
  const [drawing,setDrawing]=useState(false),[draft,setDraft]=useState<Point[]>([]),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true)
  const [editing,setEditing]=useState(false),[photo,setPhoto]=useState(true),[expanded,setExpanded]=useState(false),[newName,setNewName]=useState(''),[newType,setNewType]=useState('pasture')
  const viewport=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null),frame=useRef<number|null>(null),drag=useRef<{x:number;y:number;center:Point;moved:boolean;scale:number}|null>(null),skipClick=useRef(false)
+ const rectDrag=useRef<{kind:'new'|'resize'|'move'|'rotate';start:Point;original:Point[];corner?:number}|null>(null)
  const scale=2*R/(256*2**zoom)
  const toScreen=(p:Point):Point=>[(p[0]-center[0])/scale+size.w/2,(center[1]-p[1])/scale+size.h/2]
  const fromScreen=(x:number,y:number):Point=>[center[0]+(x-size.w/2)*scale,center[1]-(y-size.h/2)*scale]
@@ -34,7 +36,7 @@ export default function EarthTab(){
  }
  useEffect(()=>{void refresh().catch(e=>setError(e.message)).finally(()=>setLoading(false));const ch=supabase.channel('earth-live').on('postgres_changes',{event:'*',schema:'public',table:'horse_place_assignments'},()=>void refresh().catch(e=>setError(e.message))).on('postgres_changes',{event:'*',schema:'public',table:'place_units'},()=>void refresh().catch(e=>setError(e.message))).subscribe();return()=>{void supabase.removeChannel(ch)}},[])
  useEffect(()=>{const el=viewport.current;if(!el)return;const ro=new ResizeObserver(()=>setSize({w:Math.max(1,el.clientWidth),h:Math.max(1,el.clientHeight)}));ro.observe(el);return()=>ro.disconnect()},[])
- useEffect(()=>{const el=viewport.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;let delta=0;const wheel=(e:WheelEvent)=>{e.preventDefault();if(drag.current)return;delta+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1);if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(Math.abs(delta)>3){const step=Math.sign(delta)*Math.min(2,Math.max(1,Math.round(Math.abs(delta)/180)));setZoom(z=>Math.max(8,Math.min(21,z-step)))}delta=0},100)};el.addEventListener('wheel',wheel,{passive:false});return()=>{el.removeEventListener('wheel',wheel);if(timer)clearTimeout(timer);if(frame.current!==null)cancelAnimationFrame(frame.current)}},[])
+ useEffect(()=>{const el=viewport.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;let delta=0;const wheel=(e:WheelEvent)=>{e.preventDefault();if(drag.current||rectDrag.current)return;delta+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1);if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(Math.abs(delta)>3){const step=Math.sign(delta)*Math.min(2,Math.max(1,Math.round(Math.abs(delta)/180)));setZoom(z=>Math.max(8,Math.min(21,z-step)))}delta=0},100)};el.addEventListener('wheel',wheel,{passive:false});return()=>{el.removeEventListener('wheel',wheel);if(timer)clearTimeout(timer);if(frame.current!==null)cancelAnimationFrame(frame.current)}},[])
  useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/earth-cache.js').catch(()=>{})},[])
  const mapped=useMemo(()=>units.filter(u=>ring(u).length>=3),[units])
  const current=units.find(u=>u.id===unitId)
@@ -55,11 +57,27 @@ export default function EarthTab(){
  function focusSite(s:Site){closeEditor();setSiteId(s.id);setUnitId('');const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);if(points.length){setCenter(project(middle(points)));setZoom(s.slug==='serre'?19:17)}else if(centers[s.slug]){setCenter(project(centers[s.slug]));setZoom(s.slug==='serre'?19:17);setNotice(s.slug==='serre'?'Serre – bevestigde GPS-positie. Boxgrenzen nog intekenen.':'Bevestigde GPS-positie. Terreingrenzen nog intekenen.')}else setNotice('Deze locatie heeft nog geen geografische positie. Zoek het terrein op de kaart en teken het in.')}
  function focusUnit(u:Unit){setDrawing(false);setDraft([]);setSiteId(u.site_id);setUnitId(u.id);const p=ring(u);if(p.length){setCenter(project(middle(p)));setZoom(19)}else{const s=sites.find(s=>s.id===u.site_id);if(s&&centers[s.slug]){setCenter(project(centers[s.slug]));setZoom(s.slug==='serre'?19:17)}}}
  function focusHorse(h:Horse){const u=units.find(u=>u.id===h.unit_id);if(u)focusUnit(u);else{const s=sites.find(s=>s.id===h.site_id);if(s)focusSite(s)}setSelected([h.horse_id]);setQuery('')}
- function down(e:ReactPointerEvent<HTMLDivElement>){if(e.button!==0||drag.current)return;skipClick.current=false;drag.current={x:e.clientX,y:e.clientY,center,moved:false,scale}}
- function move(e:ReactPointerEvent<HTMLDivElement>){const d=drag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.abs(dx)+Math.abs(dy)>5){d.moved=true;e.currentTarget.setPointerCapture(e.pointerId)}if(d.moved){if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=requestAnimationFrame(()=>{if(layer.current)layer.current.style.transform='translate3d('+dx+'px,'+dy+'px,0)';frame.current=null})}}
- function cancelDrag(){drag.current=null;if(frame.current!==null){cancelAnimationFrame(frame.current);frame.current=null}if(layer.current)layer.current.style.transform=''}
- function up(e:ReactPointerEvent<HTMLDivElement>){const d=drag.current;cancelDrag();if(!d)return;if(d.moved){skipClick.current=true;setCenter([d.center[0]-(e.clientX-d.x)*d.scale,d.center[1]+(e.clientY-d.y)*d.scale]);return}if(!drawing)return;const rect=e.currentTarget.getBoundingClientRect();setDraft(p=>[...p,unproject(fromScreen(e.clientX-rect.left,e.clientY-rect.top))])}
- async function saveGeometry(){if(!current||draft.length<3)return;setBusy(true);setError('');try{const geometry={type:'Polygon',coordinates:[[...draft,draft[0]]]};const {data,error}=await supabase.from('place_units').update({map_points:geometry}).eq('id',current.id).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');setDrawing(false);setDraft([]);await refresh();setNotice('Terrein opgeslagen.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ function rectangle(a:Point,b:Point):Point[]{return [[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]]].map(unproject)}
+ function pointerPoint(e:{clientX:number;clientY:number}):Point{const r=viewport.current!.getBoundingClientRect();return fromScreen(e.clientX-r.left,e.clientY-r.top)}
+ function beginRectangle(e:ReactPointerEvent<SVGElement>,kind:'resize'|'move'|'rotate',corner?:number){if(!drawing||drawMode!=='rectangle'||draft.length!==4||busy||e.button!==0)return;e.stopPropagation();e.preventDefault();rectDrag.current={kind,start:pointerPoint(e),original:draft.map(project),corner};viewport.current?.setPointerCapture(e.pointerId)}
+ function updateRectangle(q:Point){const d=rectDrag.current;if(!d)return;
+  if(d.kind==='new'){setDraft(rectangle(d.start,q));return}
+  const p=d.original;
+  if(d.kind==='move'){setDraft(p.map(v=>unproject([v[0]+q[0]-d.start[0],v[1]+q[1]-d.start[1]])));return}
+  if(d.kind==='rotate'){const m=middle(p),angle=Math.atan2(q[1]-m[1],q[0]-m[0])-Math.atan2(d.start[1]-m[1],d.start[0]-m[0]);const co=Math.cos(angle),si=Math.sin(angle);setDraft(p.map(v=>unproject([m[0]+(v[0]-m[0])*co-(v[1]-m[1])*si,m[1]+(v[0]-m[0])*si+(v[1]-m[1])*co])));return}
+  const i=d.corner??0,op=p[(i+2)%4],next=p[(i+1)%4],prev=p[(i+3)%4];
+  const u:Point=[next[0]-op[0],next[1]-op[1]],v:Point=[prev[0]-op[0],prev[1]-op[1]];
+  const ul=Math.hypot(...u),vl=Math.hypot(...v);if(!ul||!vl)return;
+  const ux=u[0]/ul,uy=u[1]/ul,vx=v[0]/vl,vy=v[1]/vl;
+  const du=Math.max(scale*3,(q[0]-op[0])*ux+(q[1]-op[1])*uy),dv=Math.max(scale*3,(q[0]-op[0])*vx+(q[1]-op[1])*vy);
+  const a:Point=[op[0]+du*ux,op[1]+du*uy],b:Point=[op[0]+dv*vx,op[1]+dv*vy];const result=[...p];result[i]=[a[0]+b[0]-op[0],a[1]+b[1]-op[1]];result[(i+1)%4]=a;result[(i+3)%4]=b;setDraft(result.map(unproject))
+ }
+ function startDrawing(mode:'polygon'|'rectangle'){setDrawMode(mode);setDrawing(true);setDraft([]);setDestinationOpen(false);clearPreview();rectDrag.current=null}
+ function down(e:ReactPointerEvent<HTMLDivElement>){if(drawing&&drawMode==='rectangle'&&!busy&&!e.shiftKey&&e.button===0){const p=pointerPoint(e);rectDrag.current={kind:'new',start:p,original:[]};e.currentTarget.setPointerCapture(e.pointerId);setDraft(rectangle(p,p));return}if(e.button!==0||drag.current)return;skipClick.current=false;drag.current={x:e.clientX,y:e.clientY,center,moved:false,scale}}
+ function move(e:ReactPointerEvent<HTMLDivElement>){if(rectDrag.current){updateRectangle(pointerPoint(e));return}const d=drag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.abs(dx)+Math.abs(dy)>5){d.moved=true;e.currentTarget.setPointerCapture(e.pointerId)}if(d.moved){if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=requestAnimationFrame(()=>{if(layer.current)layer.current.style.transform='translate3d('+dx+'px,'+dy+'px,0)';frame.current=null})}}
+ function cancelDrag(){rectDrag.current=null;drag.current=null;if(frame.current!==null){cancelAnimationFrame(frame.current);frame.current=null}if(layer.current)layer.current.style.transform=''}
+ function up(e:ReactPointerEvent<HTMLDivElement>){if(rectDrag.current){updateRectangle(pointerPoint(e));rectDrag.current=null;return}const d=drag.current;cancelDrag();if(!d)return;if(d.moved){skipClick.current=true;setCenter([d.center[0]-(e.clientX-d.x)*d.scale,d.center[1]+(e.clientY-d.y)*d.scale]);return}if(!drawing||drawMode!=='polygon')return;const rect=e.currentTarget.getBoundingClientRect();setDraft(p=>[...p,unproject(fromScreen(e.clientX-rect.left,e.clientY-rect.top))])}
+ async function saveGeometry(){if(!current||draft.length<3||busy)return;const points=draft.map(project);const area=Math.abs(points.reduce((sum,p,i)=>{const a=points[0],q=points[(i+1)%points.length];return sum+(p[0]-a[0])*(q[1]-a[1])-(q[0]-a[0])*(p[1]-a[1])},0))/2;if(area<0.01){setError('Draw a shape with a valid area first.');return}setBusy(true);setError('');try{const geometry={type:'Polygon',coordinates:[[...draft,draft[0]]]};const {data,error}=await supabase.from('place_units').update({map_points:geometry}).eq('id',current.id).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');setDrawing(false);setDraft([]);await refresh();setNotice('Terrein opgeslagen.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function removeUnit(){
   if(!current||busy||counts(current.id).length)return;
   const target=current;
@@ -74,7 +92,7 @@ export default function EarthTab(){
    await refresh();
   }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
  }
- async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');setDrawing(true);setDraft([])}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');startDrawing(newType==='stable'?'rectangle':'polygon')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');setDestinationOpen(false);clearPreview();await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  const tiles=useMemo(()=>{
   const tileSize=256,span=tileSize*scale
@@ -103,33 +121,16 @@ export default function EarthTab(){
  <div ref={layer} style={{position:'absolute',inset:0,willChange:'transform'}}>
  {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" onError={e=>{e.currentTarget.style.visibility="hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible"}} style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
  <svg width={size.w} height={size.h} className="earth-overlay">
- {mapped.map(u=>{
-  const raw=ring(u);const vertices=raw.length>3&&raw[0][0]===raw[raw.length-1][0]&&raw[0][1]===raw[raw.length-1][1]?raw.slice(0,-1):raw;
-  const p=vertices.map(v=>toScreen(project(v)));const m=middle(p);
-  const hs=counts(u.id),stable=u.unit_type==='stable',highlight=selected.length>0&&u.id===previewUnit?.id,active=u.id===unitId;
-  const minX=Math.min(...p.map(v=>v[0])),maxX=Math.max(...p.map(v=>v[0])),minY=Math.min(...p.map(v=>v[1])),maxY=Math.max(...p.map(v=>v[1]));
-  const w=maxX-minX,h=maxY-minY;
-  if(maxX<0||minX>size.w||maxY<0||minY>size.h)return null;
-  const shapeStyle={fill:highlight?'#ffe29acc':stable?(hs.length?'#ffffffed':'#e5e5e5dc'):'#ffffff28',stroke:highlight?'#e7b72b':active?'#151515':'#fff',strokeWidth:highlight?3:active?2.5:1.6,strokeLinejoin:'round' as const};
-  const subtitle=hs.length===1?hs[0].horse_name:hs.length+' horses';
-  const showCard=stable&&zoom>=18&&w>=36&&h>=26;
-  const cardW=Math.min(w-6,220),cardH=Math.min(h-6,64);
-  const titleSize=Math.min(15,Math.max(8,cardW/8),cardH*.30);
-  const subSize=Math.min(12,Math.max(7,cardW/10),cardH*.25);
-  const fit=(s:string,n:number)=>s.length>n?s.slice(0,Math.max(1,n-1))+'…':s;
-  return <g key={u.id} style={{pointerEvents:'auto',cursor:'pointer'}} role="button" tabIndex={0} aria-label={occupancyLabel(u.name,hs)} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!drawing){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}}>
-  <title>{occupancyLabel(u.name,hs)}</title>
-  <polygon points={p.map(v=>v.join(',')).join(' ')} className={active?'earth-poly active':'earth-poly'} style={shapeStyle}/>
-  {showCard&&<g pointerEvents="none">
-   <rect x={m[0]-cardW/2} y={m[1]-cardH/2} width={cardW} height={cardH} rx={Math.min(7,cardH/5)} fill={highlight?'#fff1c1':hs.length?'#fff':'#ebebeb'} fillOpacity={.97} stroke={active?'#151515':'#ffffff'} strokeWidth={active?1.8:1}/>
-   <rect x={m[0]-cardW/2+4} y={m[1]-cardH/2+5} width={2.5} height={Math.max(1,cardH-10)} rx={1} fill={highlight?'#c99610':hs.length?'#171717':'#a4a4a4'}/>
-   <text x={m[0]+3} y={m[1]-cardH*.12} textAnchor="middle" dominantBaseline="middle" style={{fill:'#171717',stroke:'none',fontSize:titleSize,fontWeight:700}}>{fit(u.name,Math.floor((cardW-14)/(titleSize*.56)))}</text>
-   <text x={m[0]+3} y={m[1]+cardH*.24} textAnchor="middle" dominantBaseline="middle" style={{fill:'#555',stroke:'none',fontSize:subSize,fontWeight:500}}>{fit(subtitle,Math.floor((cardW-14)/(subSize*.56)))}</text>
-  </g>}
-  {!showCard&&zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:stable?9:12}}>{stable?u.name:occupancyLabel(u.name,hs)}</text>}
-  </g>
- })}
- {drawing&&draft.length>0&&<g><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</g>}
+ {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} style={selected.length>0&&u.id===previewUnit?.id?{fill:'#ffd54f88',stroke:'#ffcf33',strokeWidth:3}:undefined} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
+ {drawing&&draft.length>0&&<g>
+ {drawMode==='polygon'?<><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</>:draft.length===4&&(()=>{
+ const p=draft.map(v=>toScreen(project(v))),m=middle(p),edge:Point=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2],len=Math.hypot(edge[0]-m[0],edge[1]-m[1])||1,handle:Point=[edge[0]+(edge[0]-m[0])*24/len,edge[1]+(edge[1]-m[1])*24/len];
+ return <g><polygon points={p.map(v=>v.join(',')).join(' ')} fill="#ffd66644" stroke="#ffd666" strokeWidth="2" style={{pointerEvents:'auto',cursor:'move'}} onPointerDown={e=>beginRectangle(e,'move')}/>
+ <line x1={edge[0]} y1={edge[1]} x2={handle[0]} y2={handle[1]} stroke="#ffd666" strokeWidth="2"/>
+ <circle cx={handle[0]} cy={handle[1]} r="7" fill="#fff" stroke="#111" strokeWidth="2" style={{pointerEvents:'auto',cursor:'grab'}} onPointerDown={e=>beginRectangle(e,'rotate')}/>
+ {p.map((v,i)=><rect key={i} x={v[0]-5} y={v[1]-5} width="10" height="10" fill="#fff" stroke="#111" strokeWidth="1.5" style={{pointerEvents:'auto',cursor:'crosshair'}} onPointerDown={e=>beginRectangle(e,'resize',i)}/>)}</g>
+ })()}
+ </g>}
  </svg>
  {sites.filter(s=>zoom<17||!mapped.some(u=>u.site_id===s.id)).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}
  </div>
@@ -149,9 +150,9 @@ export default function EarthTab(){
  <button aria-expanded={editing} onClick={()=>{if(editing)closeEditor();else setEditing(true)}} style={{marginTop:12}}>{editing?'− Edit location':'+ Edit location'}</button>
  {editing&&<div className="earth-add">
  <h3>Fields / boxes</h3><select value={unitId} onChange={e=>{const u=units.find(x=>x.id===e.target.value);if(u)focusUnit(u);else{setUnitId('');setDrawing(false);setDraft([])}}}><option value="">Choose field or box</option>{filtered.map(u=><option key={u.id} value={u.id}>{u.name} · {counts(u.id).length} {ring(u).length?'✓':'(not mapped)'}</option>)}</select>
- {current&&<button disabled={busy} onClick={()=>{setDraft([]);setDrawing(true)}}>Draw boundaries</button>}
+ {current&&<div style={{display:'grid',gap:6}}><button disabled={busy} onClick={()=>startDrawing('polygon')}>Draw lines / polygon</button><button disabled={busy} onClick={()=>startDrawing('rectangle')}>Draw rectangle</button></div>}
  {current&&<><button disabled={busy||counts(current.id).length>0} onClick={()=>void removeUnit()} style={{color:'#a32828',borderColor:'#d9b8b8'}}>Remove {current.name}</button>{counts(current.id).length>0&&<small>Move all horses out before removing this place.</small>}</>}
- {drawing&&<div className="earth-draw"><p>Click the corners on the map. Drag to navigate.</p><button onClick={()=>setDraft(p=>p.slice(0,-1))}>Undo point</button><button disabled={busy||draft.length<3} onClick={()=>void saveGeometry()}>Save boundaries</button><button onClick={()=>{setDrawing(false);setDraft([])}}>Cancel</button></div>}
+ {drawing&&<div className="earth-draw"><p>{drawMode==='rectangle'?'Drag on the map to create a rectangle. Drag the corners to resize, the centre to move, or the round handle to rotate. Shift + drag to pan.':'Click the corners on the map. Drag to navigate.'}</p>{drawMode==='polygon'?<button onClick={()=>setDraft(p=>p.slice(0,-1))}>Undo point</button>:<button onClick={()=>setDraft([])}>Reset rectangle</button>}<button disabled={busy||draft.length<3} onClick={()=>void saveGeometry()}>Save boundaries</button><button onClick={()=>{setDrawing(false);setDraft([])}}>Cancel</button></div>}
  <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="New field or box"/><select value={newType} onChange={e=>setNewType(e.target.value)}><option value="pasture">Field</option><option value="stable">Stable / box</option></select><button disabled={busy||!newName.trim()} onClick={()=>void addUnit()}>Add</button></div>}
  </>}
  {selected.length>0&&<div className="earth-transfer"><h3>{selected.length} selected</h3>

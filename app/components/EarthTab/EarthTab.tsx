@@ -35,6 +35,7 @@ export default function EarthTab(){
  useEffect(()=>{void refresh().catch(e=>setError(e.message)).finally(()=>setLoading(false));const ch=supabase.channel('earth-live').on('postgres_changes',{event:'*',schema:'public',table:'horse_place_assignments'},()=>void refresh().catch(e=>setError(e.message))).on('postgres_changes',{event:'*',schema:'public',table:'place_units'},()=>void refresh().catch(e=>setError(e.message))).subscribe();return()=>{void supabase.removeChannel(ch)}},[])
  useEffect(()=>{const el=viewport.current;if(!el)return;const ro=new ResizeObserver(()=>setSize({w:Math.max(1,el.clientWidth),h:Math.max(1,el.clientHeight)}));ro.observe(el);return()=>ro.disconnect()},[])
  useEffect(()=>{const el=viewport.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;let delta=0;const wheel=(e:WheelEvent)=>{e.preventDefault();if(drag.current)return;delta+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1);if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(Math.abs(delta)>3){const step=Math.sign(delta)*Math.min(2,Math.max(1,Math.round(Math.abs(delta)/180)));setZoom(z=>Math.max(8,Math.min(21,z-step)))}delta=0},100)};el.addEventListener('wheel',wheel,{passive:false});return()=>{el.removeEventListener('wheel',wheel);if(timer)clearTimeout(timer);if(frame.current!==null)cancelAnimationFrame(frame.current)}},[])
+ useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/earth-cache.js').catch(()=>{})},[])
  const mapped=useMemo(()=>units.filter(u=>ring(u).length>=3),[units])
  const current=units.find(u=>u.id===unitId)
  const filtered=units.filter(u=>u.site_id===siteId)
@@ -63,7 +64,7 @@ export default function EarthTab(){
     for(let y=Math.floor((R-top-margin*scale)/s);y<=Math.floor((R-top+(size.h+margin)*scale)/s);y++){
      if(x<0||y<0||x>=n||y>=n)continue
      const a=x*s-R,b=R-(y+1)*s
-     const url=photo?'https://geo.api.vlaanderen.be/OMWRGBMRVL/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=omwrgbmrvl&STYLE=&FORMAT=image/png&TILEMATRIXSET=GoogleMapsVL&TILEMATRIX='+z+'&TILEROW='+y+'&TILECOL='+x:'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'
+     const url=photo?'/api/earth-tile?z='+z+'&x='+x+'&y='+y:'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'
      const px=(a-left)/scale,py=(top-(b+s))/scale
      out.push({key:z+'/'+x+'/'+y+'/'+(z===zoom?'detail':'base'),url,x:px,y:py,size:display,priority:(z===zoom?1e9:0)+Math.hypot(px+display/2-size.w/2,py+display/2-size.h/2)})
     }

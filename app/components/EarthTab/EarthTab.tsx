@@ -93,3 +93,5 @@ export default function EarthTab(){
  {selected.length>0&&<div className="earth-transfer"><h3>{selected.length} geselecteerd</h3><select value={destination} onChange={e=>setDestination(e.target.value)}><option value="">Kies bestemming</option>{sites.map(s=><optgroup key={s.id} label={s.name}>{units.filter(u=>u.site_id===s.id).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>)}</select><button disabled={!destination||busy} onClick={()=>{if(window.confirm('Verplaats '+selected.length+' paard(en)?'))void transfer()}}>Verplaats paarden</button><button onClick={()=>setSelected([])}>Selectie wissen</button></div>}
  </aside></div></section>
 }
+
+// Production deployment: Earth tile cache.

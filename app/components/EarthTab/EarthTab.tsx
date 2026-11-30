@@ -5,7 +5,7 @@ import {supabase} from '@/app/lib/supabaseClient'
 import {sendHorseIdAfterMove} from '@/app/lib/horseidDelivery'
 import './EarthTab.css'
 type Point=[number,number]
-type Site={id:string;name:string;slug:string;city:string|null}
+type Site={id:string;name:string;slug:string;city:string|null;horseid_establishment:string|null}
 type Unit={id:string;site_id:string;name:string;unit_type:string;capacity:number;sort_order:number;map_points:unknown}
 type Horse={horse_id:string;horse_name:string;site_id:string;unit_id:string|null;horse_active:boolean|null}
 type Geometry={type:'Polygon';coordinates:Point[][]}
@@ -31,7 +31,7 @@ export default function EarthTab(){
  const toScreen=(p:Point):Point=>[(p[0]-center[0])/scale+size.w/2,(center[1]-p[1])/scale+size.h/2]
  const fromScreen=(x:number,y:number):Point=>[center[0]+(x-size.w/2)*scale,center[1]-(y-size.h/2)*scale]
  async function refresh(){
-  const [s,u,h]=await Promise.all([supabase.from('sites').select('id,name,slug,city').eq('active',true).order('name'),supabase.from('place_units').select('id,site_id,name,unit_type,capacity,sort_order,map_points').eq('active',true).order('sort_order'),supabase.from('horse_current_places_v2').select('horse_id,horse_name,site_id,unit_id,horse_active')])
+  const [s,u,h]=await Promise.all([supabase.from('sites').select('id,name,slug,city,horseid_establishment').eq('active',true).order('name'),supabase.from('place_units').select('id,site_id,name,unit_type,capacity,sort_order,map_points').eq('active',true).order('sort_order'),supabase.from('horse_current_places_v2').select('horse_id,horse_name,site_id,unit_id,horse_active')])
   if(s.error||u.error||h.error)throw new Error(s.error?.message||u.error?.message||h.error?.message)
   setSites(s.data||[]);setUnits(u.data||[]);setHorses((h.data||[]).filter(x=>x.horse_active!==false))
  }
@@ -47,6 +47,10 @@ export default function EarthTab(){
  useEffect(()=>()=>{if(previewTimer.current)clearTimeout(previewTimer.current)},[])
  function showDestination(u:Unit){if(previewTimer.current)clearTimeout(previewTimer.current);setPreview(u.id);previewTimer.current=setTimeout(()=>{const p=ring(u);const s=sites.find(s=>s.id===u.site_id);if(p.length>=3){setCenter(project(middle(p)));setZoom(19)}else if(s&&centers[s.slug]){setCenter(project(centers[s.slug]));setZoom(s.slug==='serre'?19:17)}},180)}
  function clearPreview(){if(previewTimer.current)clearTimeout(previewTimer.current);setPreview('')}
+ const broechemSites=sites.filter(s=>s.horseid_establishment==='Broechem')
+ const broechemPoints=broechemSites.flatMap(s=>centers[s.slug]?[project(centers[s.slug])]:[])
+ const broechemCenter:Point=broechemPoints.length?[(Math.min(...broechemPoints.map(p=>p[0]))+Math.max(...broechemPoints.map(p=>p[0])))/2,(Math.min(...broechemPoints.map(p=>p[1]))+Math.max(...broechemPoints.map(p=>p[1])))/2]:project(centers.broechem)
+ function focusBroechem(){closeEditor();setSiteId('');setUnitId('');setCenter(broechemCenter);setZoom(15)}
  const filtered=units.filter(u=>u.site_id===siteId)
  const matching=horses.filter(h=>query.trim()&&h.horse_name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,30)
  const counts=(id:string)=>horses.filter(h=>h.unit_id===id)
@@ -122,7 +126,7 @@ export default function EarthTab(){
  <div ref={layer} style={{position:'absolute',inset:0,willChange:'transform'}}>
  {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" onError={e=>{e.currentTarget.style.visibility="hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible"}} style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
  <svg width={size.w} height={size.h} className="earth-overlay">
- {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} style={selected.length>0&&u.id===previewUnit?.id?{fill:'#ffd54f88',stroke:'#ffcf33',strokeWidth:3}:undefined} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
+ {zoom>=15&&mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} style={selected.length>0&&u.id===previewUnit?.id?{fill:'#ffd54f88',stroke:'#ffcf33',strokeWidth:3}:undefined} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
  {drawing&&draft.length>0&&<g>
  {drawMode==='polygon'?<><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</>:draft.length===4&&(()=>{
  const p=draft.map(v=>toScreen(project(v))),m=middle(p),edge:Point=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2],len=Math.hypot(edge[0]-m[0],edge[1]-m[1])||1,handle:Point=[edge[0]+(edge[0]-m[0])*24/len,edge[1]+(edge[1]-m[1])*24/len];
@@ -133,7 +137,8 @@ export default function EarthTab(){
  })()}
  </g>}
  </svg>
- {sites.filter(s=>zoom<17||!mapped.some(u=>u.site_id===s.id)).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}
+ {zoom<15&&broechemSites.length>0&&(()=>{const v=toScreen(broechemCenter);return <button key="broechem-cluster" className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusBroechem()}}>Broechem</button>})()}
+ {sites.filter(s=>(zoom>=15||s.horseid_establishment!=='Broechem')&&(zoom<17||!mapped.some(u=>u.site_id===s.id))).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}
  </div>
  <div className="earth-zoom" onPointerDown={e=>e.stopPropagation()}><button aria-label="Inzoomen" onClick={()=>setZoom(z=>Math.min(21,z+1))}>+</button><button aria-label="Uitzoomen" onClick={()=>setZoom(z=>Math.max(8,z-1))}>−</button></div>
  {selected.length>0&&previewUnit&&<div style={{position:"absolute",left:12,top:12,maxWidth:"70%",padding:"8px 12px",background:"#171717",color:"white",borderRadius:8,pointerEvents:"none",fontSize:12}}>{previewSite?.name} / {previewUnit.name}{ring(previewUnit).length<3?" · boundaries not mapped":""}</div>}

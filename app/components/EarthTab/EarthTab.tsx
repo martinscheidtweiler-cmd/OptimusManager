@@ -19,7 +19,7 @@ export default function EarthTab(){
  const [sites,setSites]=useState<Site[]>([]),[units,setUnits]=useState<Unit[]>([]),[horses,setHorses]=useState<Horse[]>([])
  const [center,setCenter]=useState<Point>(initial),[zoom,setZoom]=useState(12),[size,setSize]=useState({w:900,h:650})
  const [query,setQuery]=useState(''),[siteId,setSiteId]=useState(''),[unitId,setUnitId]=useState('')
- const [selected,setSelected]=useState<string[]>([]),[destination,setDestination]=useState('')
+ const [selected,setSelected]=useState<string[]>([]),[destination,setDestination]=useState(''),[preview,setPreview]=useState(''),[destinationOpen,setDestinationOpen]=useState(false),[destinationQuery,setDestinationQuery]=useState('')
  const [drawing,setDrawing]=useState(false),[draft,setDraft]=useState<Point[]>([]),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true)
  const [editing,setEditing]=useState(false),[photo,setPhoto]=useState(true),[expanded,setExpanded]=useState(false),[newName,setNewName]=useState(''),[newType,setNewType]=useState('pasture')
@@ -38,6 +38,12 @@ export default function EarthTab(){
  useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/earth-cache.js').catch(()=>{})},[])
  const mapped=useMemo(()=>units.filter(u=>ring(u).length>=3),[units])
  const current=units.find(u=>u.id===unitId)
+ const previewUnit=units.find(u=>u.id===(preview||destination))
+ const previewSite=sites.find(s=>s.id===previewUnit?.site_id)
+ const previewTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+ useEffect(()=>()=>{if(previewTimer.current)clearTimeout(previewTimer.current)},[])
+ function showDestination(u:Unit){if(previewTimer.current)clearTimeout(previewTimer.current);setPreview(u.id);previewTimer.current=setTimeout(()=>{const p=ring(u);const s=sites.find(s=>s.id===u.site_id);if(p.length>=3){setCenter(project(middle(p)));setZoom(19)}else if(s&&centers[s.slug]){setCenter(project(centers[s.slug]));setZoom(s.slug==='serre'?19:17)}},180)}
+ function clearPreview(){if(previewTimer.current)clearTimeout(previewTimer.current);setPreview('')}
  const filtered=units.filter(u=>u.site_id===siteId)
  const matching=horses.filter(h=>query.trim()&&h.horse_name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,30)
  const counts=(id:string)=>horses.filter(h=>h.unit_id===id)
@@ -69,7 +75,7 @@ export default function EarthTab(){
   }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
  }
  async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');setDrawing(true);setDraft([])}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
- async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');setDestinationOpen(false);clearPreview();await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  const tiles=useMemo(()=>{
   const tileSize=256,span=tileSize*scale
   const left=center[0]-size.w*scale/2,top=center[1]+size.h*scale/2
@@ -97,12 +103,13 @@ export default function EarthTab(){
  <div ref={layer} style={{position:'absolute',inset:0,willChange:'transform'}}>
  {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" onError={e=>{e.currentTarget.style.visibility="hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible"}} style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
  <svg width={size.w} height={size.h} className="earth-overlay">
- {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length)setDestination(u.id)}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
+ {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} style={selected.length>0&&u.id===previewUnit?.id?{fill:'#ffd54f88',stroke:'#ffcf33',strokeWidth:3}:undefined} onPointerEnter={()=>{if(selected.length&&!drawing&&!drag.current)setPreview(u.id)}} onPointerLeave={()=>{if(!destinationOpen)setPreview('')}} onClick={()=>{if(!drawing&&!skipClick.current){closeEditor();setSiteId(u.site_id);setUnitId(u.id);if(selected.length){setDestination(u.id);setDestinationOpen(false);clearPreview()}}}}/>{zoom>=18&&<text x={m[0]} y={m[1]} textAnchor="middle" style={{fontSize:zoom>=19?13:11}}>{occupancyLabel(u.name,counts(u.id))}</text>}</g>})}
  {drawing&&draft.length>0&&<g><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</g>}
  </svg>
  {sites.filter(s=>zoom<17||!mapped.some(u=>u.site_id===s.id)).map(s=>{const points=mapped.filter(u=>u.site_id===s.id).flatMap(ring);const p=points.length?middle(points):centers[s.slug];if(!p)return null;const v=toScreen(project(p));return <button key={s.id} className="earth-pin" style={{left:v[0],top:v[1]}} onPointerDown={e=>e.stopPropagation()} onClick={()=>{if(!drawing)focusSite(s)}}>{zoom>=18?occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id)):s.name}</button>})}
  </div>
  <div className="earth-zoom" onPointerDown={e=>e.stopPropagation()}><button aria-label="Inzoomen" onClick={()=>setZoom(z=>Math.min(21,z+1))}>+</button><button aria-label="Uitzoomen" onClick={()=>setZoom(z=>Math.max(8,z-1))}>−</button></div>
+ {selected.length>0&&previewUnit&&<div style={{position:"absolute",left:12,top:12,maxWidth:"70%",padding:"8px 12px",background:"#171717",color:"white",borderRadius:8,pointerEvents:"none",fontSize:12}}>{previewSite?.name} / {previewUnit.name}{ring(previewUnit).length<3?" · boundaries not mapped":""}</div>}
  <div className="earth-credit">{photo?'© Digitaal Vlaanderen – orthofotomozaïek':'© OpenStreetMap contributors'} · Zoom {zoom}</div></div>
  <aside className="earth-side">
  <label>Location<select aria-label="Location" value={siteId} onChange={e=>{const s=sites.find(x=>x.id===e.target.value);if(s)focusSite(s);else{closeEditor();setSiteId('');setUnitId('');setCenter(initial);setZoom(12)}}}><option value="">All locations ({sites.length})</option>{sites.map(s=><option key={s.id} value={s.id}>{occupancyLabel(s.name,horses.filter(h=>h.site_id===s.id))}</option>)}</select></label>
@@ -122,7 +129,12 @@ export default function EarthTab(){
  {drawing&&<div className="earth-draw"><p>Click the corners on the map. Drag to navigate.</p><button onClick={()=>setDraft(p=>p.slice(0,-1))}>Undo point</button><button disabled={busy||draft.length<3} onClick={()=>void saveGeometry()}>Save boundaries</button><button onClick={()=>{setDrawing(false);setDraft([])}}>Cancel</button></div>}
  <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="New field or box"/><select value={newType} onChange={e=>setNewType(e.target.value)}><option value="pasture">Field</option><option value="stable">Stable / box</option></select><button disabled={busy||!newName.trim()} onClick={()=>void addUnit()}>Add</button></div>}
  </>}
- {selected.length>0&&<div className="earth-transfer"><h3>{selected.length} geselecteerd</h3><select value={destination} onChange={e=>setDestination(e.target.value)}><option value="">Kies bestemming</option>{sites.map(s=><optgroup key={s.id} label={s.name}>{units.filter(u=>u.site_id===s.id).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>)}</select><button disabled={!destination||busy} onClick={()=>{if(window.confirm('Verplaats '+selected.length+' paard(en)?'))void transfer()}}>Verplaats paarden</button><button onClick={()=>setSelected([])}>Selectie wissen</button></div>}
+ {selected.length>0&&<div className="earth-transfer"><h3>{selected.length} selected</h3>
+ <button type="button" disabled={busy} aria-expanded={destinationOpen} onClick={()=>{setDestinationOpen(v=>!v);clearPreview()}}>{destination?((sites.find(s=>s.id===units.find(u=>u.id===destination)?.site_id)?.name||'')+' / '+(units.find(u=>u.id===destination)?.name||'')):'Choose destination'} ▾</button>
+ {destinationOpen&&<div style={{display:'grid',gap:4}}><input aria-label="Search destinations" placeholder="Search location or field" value={destinationQuery} onChange={e=>{clearPreview();setDestinationQuery(e.target.value)}}/><div style={{maxHeight:260,overflowY:'auto',display:'grid',gap:3}} onPointerLeave={clearPreview}>{sites.map(s=>{const options=units.filter(u=>u.site_id===s.id&&(s.name+' '+u.name).toLowerCase().includes(destinationQuery.trim().toLowerCase()));return options.length?<div key={s.id}><small style={{display:'block',fontWeight:700,padding:'6px 3px'}}>{s.name}</small>{options.map(u=><button type="button" key={u.id} onPointerEnter={()=>showDestination(u)} onFocus={()=>showDestination(u)} onBlur={clearPreview} onClick={()=>{showDestination(u);setDestination(u.id);setDestinationOpen(false)}} style={{display:'block',width:'100%',textAlign:'left',marginBottom:3,background:previewUnit?.id===u.id?'#fff1c1':'white'}}>{u.name}{ring(u).length<3?' · not mapped':''}</button>)}</div>:null})}</div></div>}
+ {previewUnit&&<small>{previewSite?.name} / {previewUnit.name}{ring(previewUnit).length<3?' — boundaries not mapped yet':''}</small>}
+ <button disabled={!destination||busy} onClick={()=>{if(window.confirm('Verplaats '+selected.length+' paard(en)?'))void transfer()}}>Move horses</button><button onClick={()=>{setSelected([]);setDestination('');setDestinationOpen(false);clearPreview()}}>Clear selection</button></div>}
+
  </aside></div></section>
 }
 

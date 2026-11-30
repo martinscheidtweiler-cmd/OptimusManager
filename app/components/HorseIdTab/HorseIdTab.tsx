@@ -37,6 +37,10 @@ export default function HorseIdTab(){
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
  const [success,setSuccess]=useState('')
+ const [htmlDraft,setHtmlDraft]=useState<{html:string;subject:string;recipient:string;fingerprint:string}|null>(null)
+ const [reportIds,setReportIds]=useState<string[]>([])
+ async function prepareReport(){setBusy(true);setError('');setSuccess('');setHtmlDraft(null);try{const ids=active.map(r=>r.id);const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)throw new Error('Log opnieuw in.');const res=await fetch('/api/horseid-report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({ids})});const result=await res.json();if(!res.ok)throw new Error(result.error||'Rapport mislukt');setReportIds(ids);setHtmlDraft(result)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function sendReport(){if(!htmlDraft||busy||!window.confirm('Ik geef toestemming om dit testconcept te verzenden naar '+htmlDraft.recipient+'.'))return;setBusy(true);setError('');try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)throw new Error('Log opnieuw in.');const res=await fetch('/api/horseid-report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'send',ids:reportIds,approved:true,fingerprint:htmlDraft.fingerprint})});const result=await res.json();if(!res.ok||!result.sent)throw new Error(result.error||'Verzenden mislukt');setSuccess('Testmail geaccepteerd door Resend voor '+result.recipient);setHtmlDraft(null)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  const load=useCallback(async()=>{
    const {data,error}=await supabase.from('optimus_horseid_outbox')
     .select('id,movement_key,horse_id,horse_name,chip_number,from_site_name,to_site_name,from_establishment,to_establishment,movement_at,status')
@@ -97,7 +101,7 @@ export default function HorseIdTab(){
    setRows(previous=>previous.map(r=>r.id===id?{...r,[field]:value}:r))
  }
  return <section className="horseid-page">
-  <header><span>ADMINISTRATIE</span><h1>HorseID-controles</h1><p>Verplaatsingen tussen sites worden als concept bewaard. Controleer eerst of de geregistreerde inrichting werkelijk verandert.</p></header>
+  <header><span>ADMINISTRATIE</span><h1>HorseID-controles</h1><p>Alleen verplaatsingen tussen officiële inrichtingen worden als concept bewaard. Testmodus: geen mail naar Veronique.</p></header>
   {error?<p role="alert" className="horseid-error">{error}</p>:null}
   {success?<p role="status" className="horseid-success">{success}</p>:null}
   <div className="horseid-grid">
@@ -117,7 +121,9 @@ export default function HorseIdTab(){
     <p>{active.length} paard(en) geselecteerd. {missing?'Bij '+missing+' paard(en) ontbreken nog officiële gegevens.':'De verplichte controlevelden zijn ingevuld.'}</p>
     <textarea aria-label="HorseID e-mailconcept" rows={18} readOnly value={active.length?concept:'Selecteer één of meer paarden om een concept te maken.'}/>
     <button type="button" disabled={!active.length} onClick={()=>void copy()}>Kopieer e-mailconcept</button>
-    <p className="horseid-warning">Deze module verzendt nooit automatisch e-mails. Alleen na menselijke controle mag een concept extern worden gebruikt.</p>
+    <button type="button" disabled={busy} onClick={()=>void prepareReport()}>Bekijk HTML-testrapport</button>
+    {htmlDraft&&<div><p><strong>Aan:</strong> {htmlDraft.recipient}</p><p><strong>Onderwerp:</strong> {htmlDraft.subject}</p><iframe title="HorseID HTML preview" sandbox="" srcDoc={htmlDraft.html} style={{width:'100%',height:600,border:'1px solid #ddd'}}/><button type="button" disabled={busy} onClick={()=>void sendReport()}>Testmail verzenden — goedkeuren</button></div>}
+    <p className="horseid-warning">Testmodus: alleen naar je eigen Gmail, na expliciete goedkeuring. Geen automatische verzending naar Veronique.</p>
    </section>
   </div>
  </section>

@@ -11,7 +11,7 @@ type Horse={horse_id:string;horse_name:string;site_id:string;unit_id:string|null
 type Geometry={type:'Polygon';coordinates:Point[][]}
 const R=20037508.342789244
 const initial:Point=project([4.59,51.135])
-const centers:Record<string,Point>={"goossens":[4.612730555555555,51.181688888888885],"50":[4.625619444444444,51.18279166666667],"serre":[4.620102777777778,51.1824],"vremde":[4.552658333333333,51.17092777777778],"sint-katelijne-waver":[4.508783333333333,51.06570555555556],"bevel":[4.664125,51.14678055555556],"broechem":[4.6221,51.18103888888889],"oostmalle":[4.627752777777778,51.17711388888889],"paddock-paradise":[4.611036111111111,51.17731111111111],"ranst":[4.55865,51.17690555555555]}
+const centers:Record<string,Point>={"shelter-1":[4.625341666666667,51.175530555555554],"goossens":[4.612730555555555,51.181688888888885],"50":[4.625619444444444,51.18279166666667],"serre":[4.620102777777778,51.1824],"vremde":[4.552658333333333,51.17092777777778],"sint-katelijne-waver":[4.508783333333333,51.06570555555556],"bevel":[4.664125,51.14678055555556],"broechem":[4.6221,51.18103888888889],"oostmalle":[4.627752777777778,51.17711388888889],"paddock-paradise":[4.611036111111111,51.17731111111111],"ranst":[4.55865,51.17690555555555]}
 function project(p:Point):Point{return [p[0]*R/180,Math.log(Math.tan(Math.PI/4+Math.max(-85,Math.min(85,p[1]))*Math.PI/360))*R/Math.PI]}
 function unproject(p:Point):Point{return [p[0]*180/R,(2*Math.atan(Math.exp(p[1]*Math.PI/R))-Math.PI/2)*180/Math.PI]}
 function ring(u:Unit):Point[]{const g=u.map_points as Geometry|null;return g?.type==='Polygon'&&Array.isArray(g.coordinates?.[0])?g.coordinates[0].filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)):[]}

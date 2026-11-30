@@ -50,13 +50,32 @@ export default function EarthTab(){
  async function saveGeometry(){if(!current||draft.length<3)return;setBusy(true);setError('');try{const geometry={type:'Polygon',coordinates:[[...draft,draft[0]]]};const {data,error}=await supabase.from('place_units').update({map_points:geometry}).eq('id',current.id).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');setDrawing(false);setDraft([]);await refresh();setNotice('Terrein opgeslagen.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');setDrawing(true);setDraft([])}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
- const tiles=useMemo(()=>{const tileSize=photo?512:256;const span=tileSize*scale;const grid=2**zoom*256/tileSize;const margin=photo?160:96;const left=center[0]-size.w*scale/2,top=center[1]+size.h*scale/2;const minX=Math.floor((left+R-margin*scale)/span),maxX=Math.floor((left+(size.w+margin)*scale+R)/span),minY=Math.floor((R-top-margin*scale)/span),maxY=Math.floor((R-top+(size.h+margin)*scale)/span);const out=[];for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){if(x<0||y<0||x>=grid||y>=grid)continue;const a=x*span-R,b=R-(y+1)*span;const url=photo?'https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Ortho&STYLES=&SRS=EPSG:3857&FORMAT=image/jpeg&WIDTH=512&HEIGHT=512&BBOX='+[a,b,a+span,b+span].join(','):'https://tile.openstreetmap.org/'+zoom+'/'+x+'/'+y+'.png';out.push({key:zoom+'/'+x+'/'+y,url,x:(a-left)/scale,y:(top-(b+span))/scale,size:tileSize})}return out},[center,size,zoom,scale,photo])
+ const tiles=useMemo(()=>{
+  const tileSize=256,span=tileSize*scale,grid=2**zoom
+  const left=center[0]-size.w*scale/2,top=center[1]+size.h*scale/2
+  const out:{key:string;url:string;x:number;y:number;size:number;priority:number}[]=[]
+  // Parent tiles provide a low-resolution background while detailed images load.
+  const levels=photo?[Math.max(0,zoom-2),zoom]:[zoom]
+  for(const z of levels){
+   const ratio=2**(zoom-z),s=span*ratio,display=tileSize*ratio,n=2**z
+   const margin=z===zoom?64:0
+   for(let x=Math.floor((left+R-margin*scale)/s);x<=Math.floor((left+(size.w+margin)*scale+R)/s);x++)
+    for(let y=Math.floor((R-top-margin*scale)/s);y<=Math.floor((R-top+(size.h+margin)*scale)/s);y++){
+     if(x<0||y<0||x>=n||y>=n)continue
+     const a=x*s-R,b=R-(y+1)*s
+     const url=photo?'https://geo.api.vlaanderen.be/OMWRGBMRVL/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=omwrgbmrvl&STYLE=&FORMAT=image/png&TILEMATRIXSET=GoogleMapsVL&TILEMATRIX='+z+'&TILEROW='+y+'&TILECOL='+x:'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'
+     const px=(a-left)/scale,py=(top-(b+s))/scale
+     out.push({key:z+'/'+x+'/'+y+'/'+(z===zoom?'detail':'base'),url,x:px,y:py,size:display,priority:(z===zoom?1e9:0)+Math.hypot(px+display/2-size.w/2,py+display/2-size.h/2)})
+    }
+  }
+  return out.sort((a,b)=>a.priority-b.priority)
+ },[center,size,zoom,scale,photo])
  return <section className={'earth-shell'+(expanded?' earth-expanded':'')}>
  <header className="earth-head"><div><small>STAL OPTIMUS / GEOGRAPHIC MANAGEMENT</small><h1>Optimus Earth</h1></div><div className="earth-actions"><button onClick={()=>{const s=sites.find(s=>s.slug==='serre');if(s)focusSite(s);else{setCenter(project(centers.serre));setZoom(19)}}}>Naar Serre</button><button onClick={()=>{setCenter(initial);setZoom(12)}}>Regio</button><button onClick={()=>setPhoto(p=>!p)}>{photo?'Stratenkaart':'Luchtfoto'}</button><button onClick={()=>setExpanded(p=>!p)}>{expanded?'Sluiten':'Volledig scherm'}</button></div></header>
  {error&&<p role="alert" className="earth-error">{error}</p>}{notice&&<p role="status" className="earth-note">{notice}<button onClick={()=>setNotice('')}>×</button></p>}
  <div className="earth-grid"><div className="earth-map" ref={viewport} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancelDrag} onPointerLeave={()=>{if(drag.current&&!drag.current.moved)cancelDrag()}}>
  <div ref={layer} style={{position:'absolute',inset:0,willChange:'transform'}}>
- {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
+ {tiles.map(t=><img key={t.key+(photo?'p':'s')} src={t.url} alt="" draggable={false} decoding="async" onError={e=>{e.currentTarget.style.visibility="hidden"}} onLoad={e=>{e.currentTarget.style.visibility="visible"}} style={{position:'absolute',left:t.x,top:t.y,width:t.size,height:t.size,pointerEvents:'none',userSelect:'none'}}/>)}
  <svg width={size.w} height={size.h} className="earth-overlay">
  {mapped.map(u=>{const p=ring(u).map(v=>toScreen(project(v)));const m=middle(p);return <g key={u.id}><polygon points={p.map(v=>v.join(',')).join(' ')} className={u.id===unitId?'earth-poly active':'earth-poly'} onClick={()=>{if(!drawing&&!skipClick.current){setSiteId(u.site_id);setUnitId(u.id);if(selected.length)setDestination(u.id)}}}/>{zoom>=16&&<text x={m[0]} y={m[1]} textAnchor="middle">{u.name} · {counts(u.id).length}</text>}</g>})}
  {drawing&&draft.length>0&&<g><polyline points={draft.map(p=>toScreen(project(p)).join(',')).join(' ')} fill="none" stroke="#ffd666" strokeWidth="3"/>{draft.map((p,i)=>{const v=toScreen(project(p));return <circle key={i} cx={v[0]} cy={v[1]} r="5" fill="#ffd666"/>})}</g>}

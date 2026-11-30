@@ -124,7 +124,7 @@
 
 .tableHead {
   display: grid;
-  grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 0.9fr) minmax(110px, 0.8fr) minmax(140px, 1fr) minmax(218px, auto);
+  grid-template-columns: minmax(150px, 1.25fr) minmax(170px, 1.45fr) minmax(80px, .7fr) minmax(75px, .6fr) minmax(105px, 1fr) minmax(218px, auto);
   gap: 12px;
   padding: 16px 18px;
   background: #f7f7f7;
@@ -143,7 +143,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 0.9fr) minmax(110px, 0.8fr) minmax(140px, 1fr) minmax(218px, auto);
+  grid-template-columns: minmax(150px, 1.25fr) minmax(170px, 1.45fr) minmax(80px, .7fr) minmax(75px, .6fr) minmax(105px, 1fr) minmax(218px, auto);
   gap: 12px;
   align-items: center;
   padding: 16px 18px;
@@ -739,7 +739,7 @@
 
   .tableHead,
   .row {
-    grid-template-columns: minmax(130px, 1.2fr) minmax(88px, 0.8fr) minmax(88px, 0.7fr) minmax(100px, .9fr) minmax(210px, auto);
+    grid-template-columns: minmax(120px, 1fr) minmax(145px, 1.25fr) minmax(70px, .65fr) minmax(65px, .6fr) minmax(85px, .8fr) minmax(210px, auto);
   }
 }
 
@@ -1491,3 +1491,5 @@
   .profilePage > :not(.printSheet) { display: none !important; }
   .printCareTable { margin-top: 24px; }
 }
+
+.pedigreeCell{border:0;background:transparent;text-align:left;color:#222;padding:4px 0;cursor:pointer;min-width:0;font:inherit;display:grid;gap:4px;overflow-wrap:anywhere}.pedigreeCell strong{font-size:13px;font-weight:650}.pedigreeCell small{font-size:11px;color:#666}.pedigreeCell span{color:#777;font-size:12px}.pedigreeCell:hover strong,.pedigreeCell:hover span{text-decoration:underline}.pedigreePanel{background:#fff;border:1px solid #e1e1e1;border-radius:14px;padding:18px}.pedigreeHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.pedigreeHeading h2{margin:4px 0;font-size:20px}.pedigreeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pedigreeGrid>div{border:1px solid #e5e5e5;border-radius:10px;padding:13px;display:grid;gap:6px;overflow-wrap:anywhere}.pedigreeGrid small{color:#666;text-transform:uppercase;font-size:10px;letter-spacing:.5px}.pedigreeGrid strong{font-size:15px}.pedigreeEdit{border-top:1px solid #e1e1e1;margin-top:18px;padding-top:12px}.pedigreeEdit h3{margin:0 0 12px;font-size:16px}@media (max-width:1000px) and (min-width:761px){.tableCard{overflow-x:auto}.tableHead,.row{min-width:850px}}@media(max-width:760px){.pedigreeGrid{grid-template-columns:1fr}.pedigreeCell{border-left:2px solid #ddd;padding-left:9px}}

@@ -14,6 +14,9 @@ type Horse = {
   name: string
   horse_number: string | null
   registered_name: string | null
+  sire_name: string | null
+  dam_name: string | null
+  damsire_name: string | null
   ueln: string | null
   microchip: string | null
   registered_sex: string | null
@@ -42,7 +45,7 @@ type Horse = {
   notes: string | null
 }
 
-type HorseEditValues = Pick<Horse, 'name' | 'registered_name' | 'horse_number' | 'horse_type' | 'notes' | 'ueln' | 'microchip' | 'registered_sex' | 'birth_date'>
+type HorseEditValues = Pick<Horse, 'name' | 'registered_name' | 'horse_number' | 'horse_type' | 'notes' | 'ueln' | 'microchip' | 'registered_sex' | 'birth_date' | 'sire_name' | 'dam_name' | 'damsire_name'>
 
 type Vaccination = {
   id: string
@@ -133,6 +136,9 @@ export default function HorsesTab({
           name,
           horse_number,
           registered_name,
+          sire_name,
+          dam_name,
+          damsire_name,
           ueln,
           microchip,
           registered_sex,
@@ -285,7 +291,7 @@ export default function HorsesTab({
 
   const filteredHorses = useMemo(() => {
     return horses.filter((horse) => {
-      const matchesSearch = [horse.name, horse.registered_name, horse.horse_number, horse.ueln, horse.microchip]
+      const matchesSearch = [horse.name, horse.registered_name, horse.horse_number, horse.ueln, horse.microchip, horse.sire_name, horse.dam_name, horse.damsire_name]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -573,10 +579,12 @@ export default function HorsesTab({
             <h1>{getHorseDisplayName(selectedHorse)}</h1>
             <h2>{selectedHorse.horse_number ? `No. ${selectedHorse.horse_number}` : ''}</h2>
             <h2>{selectedHorse.horse_type || 'Horse'} · {getStableLocationLabel(selectedHorse)}</h2>
+            <p>Sire: {selectedHorse.sire_name || '—'} · Dam: {selectedHorse.dam_name || '—'} · Dam’s sire: {selectedHorse.damsire_name || '—'}</p>
           </div>
           <table className={styles.printCareTable}><thead><tr><th>Care</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead><tbody>{careRows.map((row) => <tr key={row.id}><td>{row.label}</td><td>{formatDate(row.last)}</td><td>{formatDate(row.due)}</td><td>{getCareStatus(row.due).label}</td></tr>)}</tbody></table>
         </div>
 
+        <section className={styles.pedigreePanel}><div className={styles.pedigreeHeading}><div><span className={styles.kicker}>BREEDING</span><h2>Pedigree</h2></div><button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(selectedHorse)}>Edit pedigree</button></div><div className={styles.pedigreeGrid}>{([['Sire',selectedHorse.sire_name],['Dam',selectedHorse.dam_name],['Dam’s sire',selectedHorse.damsire_name]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value || 'Not recorded'}</strong></div>)}</div></section>
         <section className={styles.careOverview}>
           <div className={styles.careHeading}><div><span className={styles.careEyebrow}>CARE FOLLOW-UP</span><h2>Care overview</h2><p>See what is due and record care without searching through separate screens.</p></div></div>
           <div className={styles.careTableWrap}>
@@ -669,7 +677,7 @@ export default function HorsesTab({
         <div className={styles.searchWrap}>
           <input
             className={styles.search}
-            placeholder="Search horse..."
+            placeholder="Search horse, number or pedigree..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -693,6 +701,7 @@ export default function HorsesTab({
       <div className={styles.tableCard}>
         <div className={styles.tableHead}>
           <div>Name / number</div>
+          <div>Pedigree</div>
           <div>Type</div>
           <div>Status</div>
           <div>Location</div>
@@ -715,6 +724,7 @@ export default function HorsesTab({
                   </div>
                 </div>
 
+                <button type="button" className={styles.pedigreeCell} onClick={() => openHorseEdit(horse)} aria-label={`Edit pedigree for ${getHorseDisplayName(horse)}`}>{horse.sire_name || horse.dam_name || horse.damsire_name ? <><strong>{horse.sire_name || '—'} × {horse.damsire_name || '—'}</strong>{horse.dam_name && <small>Dam: {horse.dam_name}</small>}</> : <span>+ Add pedigree</span>}</button>
                 <div className={styles.tableMuted}>{horse.horse_type || '—'}</div>
 
                 <div>
@@ -761,6 +771,9 @@ function HorseEditDialog({
   const [microchip, setMicrochip] = useState(horse.microchip || '')
   const [registeredSex, setRegisteredSex] = useState(horse.registered_sex || '')
   const [birthDate, setBirthDate] = useState(horse.birth_date?.slice(0, 10) || '')
+  const [sire,setSire]=useState(horse.sire_name || '')
+  const [dam,setDam]=useState(horse.dam_name || '')
+  const [damsire,setDamsire]=useState(horse.damsire_name || '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -781,8 +794,8 @@ function HorseEditDialog({
     setSaving(true)
     setError('')
     const result = await onSave(horse, {
-      name: name.trim(),
-      registered_name: name.trim(),
+      name: name.trim() === initialName ? horse.name : name.trim(),
+      registered_name: name.trim() === initialName ? horse.registered_name : name.trim(),
       horse_number: number.trim() || null,
       horse_type: type || null,
       notes: notes.trim() || null,
@@ -790,6 +803,9 @@ function HorseEditDialog({
       microchip: microchip.trim() || null,
       registered_sex: registeredSex.trim() || null,
       birth_date: birthDate || null,
+      sire_name: sire.trim() || null,
+      dam_name: dam.trim() || null,
+      damsire_name: damsire.trim() || null,
     })
     if (result) setError(result)
     setSaving(false)
@@ -809,6 +825,7 @@ function HorseEditDialog({
             <label className={styles.editField}>Type<select value={type} onChange={(event) => setType(event.target.value as HorseType | '')}><option value="">Choose type</option>{(['Sport horse', 'Young horse', 'Foal', 'Mare', 'Mare with foal'] as HorseType[]).map((item) => <option value={item} key={item}>{item}</option>)}</select></label>
             <label className={`${styles.editField} ${styles.editNotes}`}>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} maxLength={5000} /></label>
           </div>
+          <div className={styles.pedigreeEdit}><h3>Pedigree</h3><div className={styles.editFormGrid}><label className={styles.editField}>Sire<input value={sire} onChange={e=>setSire(e.target.value)} placeholder="Father" maxLength={160}/></label><label className={styles.editField}>Dam’s sire<input value={damsire} onChange={e=>setDamsire(e.target.value)} placeholder="Mother’s father" maxLength={160}/></label><label className={`${styles.editField} ${styles.editNotes}`}>Dam<input value={dam} onChange={e=>setDam(e.target.value)} placeholder="Mother" maxLength={160}/></label></div></div>
           <details className={styles.editExtra}><summary>Identification details</summary><div className={styles.editFormGrid}><label className={styles.editField}>UELN<input value={ueln} onChange={(event) => setUeln(event.target.value)} maxLength={64} /></label><label className={styles.editField}>Microchip<input value={microchip} onChange={(event) => setMicrochip(event.target.value)} maxLength={64} /></label><label className={styles.editField}>Registered sex<input value={registeredSex} onChange={(event) => setRegisteredSex(event.target.value)} maxLength={40} /></label><label className={styles.editField}>Date of birth<input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /></label></div></details>
           {error ? <p className={styles.editError} role="alert">{error}</p> : null}
           <div className={styles.editDialogActions}><button type="button" className={styles.rowActionButton} onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className={styles.quickPrimary} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button></div>

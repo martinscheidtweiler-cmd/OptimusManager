@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {PointerEvent as ReactPointerEvent} from 'react'
 import {supabase} from '@/app/lib/supabaseClient'
+import {sendHorseIdAfterMove} from '@/app/lib/horseidDelivery'
 import './EarthTab.css'
 type Point=[number,number]
 type Site={id:string;name:string;slug:string;city:string|null}
@@ -93,7 +94,7 @@ export default function EarthTab(){
   }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
  }
  async function addUnit(){if(!siteId||!newName.trim())return;setBusy(true);setError('');try{const {data,error}=await supabase.from('place_units').insert({site_id:siteId,name:newName.trim(),unit_type:newType,capacity:0,active:true,sort_order:filtered.length+1}).select('id').single();if(error||!data)throw new Error(error?.message||'Geen schrijfrechten');await refresh();setUnitId(data.id);setNewName('');startDrawing(newType==='stable'?'rectangle':'polygon')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
- async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:crypto.randomUUID()});if(error)throw new Error(error.message);setSelected([]);setDestination('');setDestinationOpen(false);clearPreview();await refresh();setNotice(String(data??0)+' paard(en) verplaatst.')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function transfer(){const u=units.find(u=>u.id===destination);if(!u||!selected.length||busy)return;setBusy(true);setError('');try{const requestId=crypto.randomUUID();const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:selected,p_destination_unit:u.id,p_request_id:requestId});if(error)throw new Error(error.message);const mailNotice=await sendHorseIdAfterMove(requestId);setSelected([]);setDestination('');setDestinationOpen(false);clearPreview();await refresh();setNotice(String(data??0)+' paard(en) verplaatst.'+mailNotice)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  const tiles=useMemo(()=>{
   const tileSize=256,span=tileSize*scale
   const left=center[0]-size.w*scale/2,top=center[1]+size.h*scale/2

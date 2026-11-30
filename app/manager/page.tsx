@@ -12,12 +12,11 @@ import MoveDialog from '@/app/components/MoveDialog/MoveDialog'
 import PlaceTab from '@/app/components/PlaceTab/PlaceTab'
 import FarrierTab from '@/app/components/FarrierTab/FarrierTab'
 import StockTab from '@/app/components/StockTab/StockTab'
-import HorseIdTab from '@/app/components/HorseIdTab/HorseIdTab'
 
 import StaffDashboard from '@/app/components/StaffDashboard/StaffDashboard'
 import './desktop.css'
 
-type Module = 'Today'|'Horses'|'Vet'|'Place'|'Earth'|'Farrier'|'Stock'|'HorseID'|'Staff'
+type Module = 'Today'|'Horses'|'Vet'|'Place'|'Earth'|'Farrier'|'Stock'|'Staff'
 type VetQuickRequest={menu:'Vaccinations'|'Deworming'|'Visits';horseId:string;vaccineType?:'flu_tetanus'|'rhino'}
 type NavItem = {key:Module;label:string;symbol:string}
 const modules:NavItem[]=[
@@ -28,7 +27,6 @@ const modules:NavItem[]=[
  {key:'Earth',label:'Optimus Earth',symbol:'◎'},
  {key:'Farrier',label:'Hoefsmid',symbol:'∷'},
  {key:'Stock',label:'Medicatie',symbol:'▤'},
- {key:'HorseID',label:'HorseID',symbol:'✉'},
  {key:'Staff',label:'Personeel',symbol:'▥'},
 ]
 const validModules=new Set<Module>(modules.map(m=>m.key))
@@ -107,7 +105,7 @@ export default function ManagerModules(){
  const activeLabel=modules.find(m=>m.key===active)?.label||active
  const mobileMoreActive=!(['Today','Horses','Vet'] as Module[]).includes(active)
  const mobilePrimary=modules.filter(m=>['Today','Horses','Vet'].includes(m.key))
- const mobileSecondary=modules.filter(m=>['Place','Earth','Farrier','Stock','HorseID','Staff'].includes(m.key))
+ const mobileSecondary=modules.filter(m=>['Place','Earth','Farrier','Stock','Staff'].includes(m.key))
 
  function renderModule(){
   switch(active){
@@ -118,7 +116,6 @@ export default function ManagerModules(){
    case 'Earth':return <EarthTab key={moveVersion}/>
    case 'Farrier':return <FarrierTab key={farrierKey} initialHorseId={farrierInitialHorseId || undefined}/>
    case 'Stock':return <StockTab/>
-   case 'HorseID':return <HorseIdTab/>
    case 'Staff':return <StaffDashboard/>
   }
  }

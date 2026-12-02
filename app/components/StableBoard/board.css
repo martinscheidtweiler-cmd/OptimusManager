@@ -152,3 +152,23 @@
 .sb.sb-dark-daily .sb-daily .sb-start-hint{color:#b8bdc7;font-size:9px}.sb.sb-dark-daily .sb-task-clock.completed{color:#85cba0}.sb.sb-dark-daily .sb-task-clock.running{color:#e5b46d}.sb.sb-dark-daily .sb-daily .sb-task-clock strong{font-size:11px;font-weight:650}.sb.sb-dark-daily .sb-remark-btn{background:transparent;border:0;color:#878b95}.sb.sb-dark-daily .sb-remark-btn.filled{background:#383b44;color:#fff}.sb.sb-dark-daily .sb-remark-btn:hover{background:#383b44;color:#fff}
 .sb-dark-daily .sb-scroll{scrollbar-color:#43464f #15161a}.sb-dark-daily .sb-empty-day{color:#a5a9b3}.sb-dark-daily .sb-modal>div{background:#1b1d22;color:#eef0f4;border:1px solid #3a3d45}.sb-dark-daily .sb-remark-title>small,.sb-dark-daily .sb-remark-title>span{color:#b1b5bf}.sb-dark-daily .sb-error{background:#47282c;color:#ffd9df}
 @media(max-width:1100px){.sb-dark-daily header{gap:8px}.sb-dark-daily .sb-logo img{width:95px;height:60px}.sb-dark-daily .sb-logo{padding-right:10px}.sb-dark-daily header .sb-brand strong{font-size:25px}.sb-header-metrics>div{min-width:55px;padding:6px 8px}.sb-dark-daily .sb-header-metrics strong{font-size:17px}.sb.sb-dark-daily .sb-daily th:first-child{width:120px}.sb.sb-dark-daily .sb-daily .sb-activity-code{font-size:12px}}
+
+/* Weekly grid: fixed-height rows and horizontal activity strips.
+   Multiple activities remain individually accessible through an internal scroll. */
+.sb .sb-weekly tbody tr{height:30px}
+.sb .sb-weekly tbody th,.sb .sb-weekly tbody td{height:30px;max-height:30px;padding:2px 3px;box-sizing:border-box;vertical-align:middle}
+.sb .sb-weekly tbody th:first-child{width:160px}
+.sb .sb-weekly thead th:first-child{width:160px}
+.sb .sb-weekly .sb-horse-row-name{height:24px;min-height:0;gap:4px;overflow:hidden}
+.sb .sb-weekly .sb-horse-row-name>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.sb .sb-weekly .sb-horse-row-name .sb-queue-grip{min-height:20px;height:20px;padding:0 2px}
+.sb .sb-weekly tbody .sb-cell{height:24px;min-height:0;max-height:24px;display:flex;flex-direction:row;align-items:center;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.sb .sb-weekly tbody .sb-cell::-webkit-scrollbar{display:none}
+.sb .sb-weekly tbody .sb-chip-wrap{flex:0 0 auto;min-width:0;max-width:100%;height:22px}
+.sb .sb-weekly tbody .sb-chip{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:3px;height:22px;min-height:0;padding:2px 16px 2px 4px;max-width:100%;border-radius:4px;white-space:nowrap}
+.sb .sb-weekly tbody .sb-chip-meta{flex-shrink:0;white-space:nowrap;font-size:9px}
+.sb .sb-weekly tbody .sb-task-clock{display:flex;align-items:center;flex-wrap:nowrap;padding:0;gap:2px;white-space:nowrap;min-width:0}
+.sb .sb-weekly tbody .sb-task-clock .sb-clock-text{display:none}
+.sb .sb-weekly tbody .sb-task-clock strong{font-size:9px;margin:0}
+.sb .sb-weekly tbody .sb-task-clock .sb-clock-symbol{width:11px;height:11px;font-size:10px}
+.sb .sb-weekly tbody .sb-chip-wrap>.sb-remark-btn{top:2px;right:1px;min-height:16px;height:16px;width:13px;min-width:13px;font-size:9px}

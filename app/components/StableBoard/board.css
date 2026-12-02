@@ -128,3 +128,8 @@
 .sb .sb-remark-btn{border:0;background:transparent;min-height:20px;min-width:17px;width:17px;padding:0;line-height:1;font-size:11px;color:#a1a3a8;border-radius:3px;flex-shrink:0}
 .sb .sb-chip-wrap>.sb-remark-btn{position:absolute;right:3px;top:3px;z-index:1}.sb .sb-remark-btn.filled{background:#eceef0;color:#333740}.sb .sb-remark-btn:hover{color:#191a1c;background:#e8e9eb}
 .sb .sb-remark-modal{width:min(440px,90vw);box-sizing:border-box;border-radius:14px;padding:22px;gap:14px}.sb-remark-title{display:flex;flex-direction:column;gap:4px}.sb-remark-title>span{font-size:10px;letter-spacing:.1em;color:#888a91;font-weight:700}.sb-remark-title>strong{font-size:24px;letter-spacing:-.04em}.sb-remark-title>small{font-size:12px;color:#666970}.sb .sb-remark-modal textarea{resize:vertical;min-height:110px;width:100%;padding:12px;box-sizing:border-box;font-size:14px;line-height:1.45}.sb-modal-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Full activity names in a distinct, neutral left-hand rail. */
+.sb .sb-daily th:first-child,.sb.sb-compact .sb-daily th:first-child{width:118px;background:#eceef0;color:#3c4148;border-right:1px solid #dfe2e5;padding:7px 10px}
+.sb .sb-daily thead th:first-child{background:#e2e5e8;color:#555b63;font-weight:650}
+.sb .sb-daily .sb-activity-code,.sb.sb-kiosk .sb-daily .sb-activity-code{font-size:11px;letter-spacing:0;font-weight:650;color:#41464d;line-height:1.3}

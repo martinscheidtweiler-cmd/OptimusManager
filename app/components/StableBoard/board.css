@@ -172,3 +172,8 @@
 .sb .sb-weekly tbody .sb-task-clock strong{font-size:9px;margin:0}
 .sb .sb-weekly tbody .sb-task-clock .sb-clock-symbol{width:11px;height:11px;font-size:10px}
 .sb .sb-weekly tbody .sb-chip-wrap>.sb-remark-btn{top:2px;right:1px;min-height:16px;height:16px;width:13px;min-width:13px;font-size:9px}
+
+/* Compact riding sequence indicator, consistent across activity groups. */
+.sb .sb-ride-number{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;margin-right:5px;border-radius:4px;background:#e8eaed;color:#42464d;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums;vertical-align:middle;padding:0 3px;box-sizing:border-box}
+.sb.sb-dark-daily .sb-ride-number{background:#34373e;color:#f2f3f5;border:1px solid #494c55}
+.sb.sb-dark-daily .sb-chip.done .sb-ride-number{color:#a5b0aa;background:#292e2d;border-color:#393f3d}

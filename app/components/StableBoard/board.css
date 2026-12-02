@@ -95,3 +95,36 @@
 .sb .sb-empty-day{padding:40px 12px;text-align:center;color:#697483;font-size:14px}
 .sb-compact .sb-daily .sb-chip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 4px;min-height:24px;padding:3px 5px}.sb-compact .sb-daily .sb-chip-meta{grid-column:1;grid-row:1;font-size:8px}.sb-compact .sb-daily .sb-horse-name{grid-column:1;grid-row:2;font-size:12px;line-height:1.1}.sb-compact .sb-daily .sb-task-clock,.sb-compact .sb-daily .sb-start-hint{grid-column:2;grid-row:1 / span 2;align-self:center;white-space:nowrap}.sb-compact .sb-daily .sb-task-clock{padding:2px 3px;gap:2px}.sb-compact .sb-daily .sb-clock-text{display:none}.sb-compact .sb-daily .sb-task-clock strong{font-size:10px}.sb-compact .sb-daily .sb-clock-symbol{width:12px;height:12px;font-size:9px}.sb-compact .sb-daily .sb-cell{min-height:19px;gap:2px}.sb-compact .sb-daily th,.sb-compact .sb-daily td{padding:3px}.sb-compact .sb-daily th:first-child{width:73px}
 .sb:not(.sb-compact) .sb-daily .sb-chip{padding:7px;min-height:40px}.sb:not(.sb-compact) .sb-weekly .sb-cell{min-height:34px}.sb:not(.sb-compact) .sb-queue-row{padding:4px}
+
+/* Refined neutral planning system; colors communicate identity, never decorate the surface. */
+.sb{--sb-ink:#191a1c;--sb-muted:#74777d;--sb-line:#e9eaec;background:#f5f5f6;color:var(--sb-ink);font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Arial,sans-serif;gap:8px}
+.sb header,.sb-tools,.sb-panels section{background:#fff;border:1px solid #e8e8ea;border-radius:10px;box-shadow:none}
+.sb header{padding:9px 12px}.sb header strong{font-size:21px;font-weight:650;letter-spacing:-.045em}.sb-brand>span{font-size:9px;letter-spacing:.13em;color:#81838a}
+.sb button,.sb input,.sb select,.sb a,.sb textarea{font-family:inherit;color:#26272a;border:1px solid #e1e2e5;background:#fff;border-radius:6px;box-shadow:none}
+.sb .sb-primary{background:#222326;border-color:#222326;color:#fff}.sb .sb-primary:hover{background:#35363a}.sb button:hover,.sb a:hover{background:#f4f4f5}
+.sb .sb-mode{background:#f1f2f3;color:#4e5056;border:1px solid #e3e4e6}.sb .sb-mode.is-draft{background:#f4f2ee;color:#756448;border-color:#e8e3d8}
+.sb .sb-summary-progress i{background:#55585c}.sb h2{color:#35373b;font-weight:650;letter-spacing:.035em}
+.sb .sb-daily th,.sb .sb-daily td,.sb .sb-weekly th,.sb .sb-weekly td{border-color:#eff0f1}
+.sb .sb-daily thead th,.sb .sb-weekly thead th{background:#fafafb;color:#55585e}
+.sb .sb-daily th:first-child,.sb .sb-weekly th:first-child{background:#fafafb}
+.sb .sb-daily th.sb-person-head{background:#fafafb;box-shadow:inset 0 2px hsl(var(--sb-hue) calc(var(--sb-sat) * .55) 49%)}
+.sb .sb-initial{background:hsl(var(--sb-hue) calc(var(--sb-sat) * .45) 36%);color:white;border-radius:4px}
+.sb .sb-chip,.sb .sb-chip.done,.sb .sb-chip.started{background:#fff;color:#25262a;border:1px solid #e1e2e5;border-left:2px solid hsl(var(--sb-hue) calc(var(--sb-sat) * .55) 49%);box-shadow:none;opacity:1;border-radius:5px}
+.sb .sb-chip:hover{background:#f8f8f9;filter:none}
+.sb .sb-chip-meta{color:#666970;letter-spacing:.015em;font-weight:650}.sb .sb-horse-name,.sb .sb-chip.done .sb-horse-name{color:#25262a;font-weight:600}
+.sb .sb-chip.done{border-left-color:#719282;background:#fafcfb}.sb .sb-chip.started{border-left-color:#b49152;background:#fdfcf9}
+.sb .sb-task-clock.running,.sb .sb-task-clock.completed{background:transparent;color:#8a6c38}
+.sb .sb-task-clock.completed{color:#48775e}.sb .sb-task-clock.running .sb-clock-symbol,.sb .sb-task-clock.completed .sb-clock-symbol{background:transparent;color:inherit;font-weight:800}
+.sb .sb-task-clock strong{font-weight:600}.sb .sb-start-hint{color:#777a80}
+.sb .sb-weekly thead tr.sb-load-heading th,.sb .sb-weekly thead tr.sb-load-row th,.sb .sb-weekly thead tr.sb-load-row th:first-child{background:#fafafb;color:#55585e}
+.sb .sb-load-count.has-load{background:transparent;color:hsl(var(--sb-hue) calc(var(--sb-sat) * .5) 34%);font-weight:700}
+.sb .chosen{background:#f3f4f6}.sb .sb-weekly thead th.chosen{background:#edf0f3;box-shadow:inset 0 -2px #686e79}
+.sb .sb-weekly thead tr.sb-load-row th.chosen,.sb .sb-weekly thead tr.sb-load-heading th.chosen{background:#f0f1f3;box-shadow:none}
+.sb .sb-template-group{border:0;border-bottom:1px solid #ececee;border-radius:0;padding:7px 4px 10px;margin-bottom:4px}.sb .sb-template-group h3{color:#303135;font-size:13px;font-weight:650}
+.sb .sb-template{background:#fff;border:1px solid #e0e1e4;border-left:2px solid hsl(var(--sb-hue) calc(var(--sb-sat) * .55) 49%);color:#37383c;border-radius:5px}.sb .sb-template:hover{background:#f5f5f6;filter:none}.sb .sb-template.active{background:#eceef0;outline:1px solid #646970;outline-offset:0}
+.sb .sb-queue-row{background:#fafafb;border:0;border-bottom:1px solid #eeeef0;border-radius:4px}.sb .sb-queue-row.over{background:#eceef0;outline:1px solid #858a93}.sb .sb-queue-name small,.sb .sb-palette-load{color:#777980;font-weight:600}
+.sb .sb-person-tabs button{background:#f7f7f8;border-radius:5px}.sb .sb-person-tabs button.active{border-color:#777a80;background:#eceef0}
+.sb .sb-chip-wrap{position:relative;min-width:0}.sb .sb-chip-wrap.has-remark>.sb-chip{padding-right:21px}
+.sb .sb-remark-btn{border:0;background:transparent;min-height:20px;min-width:17px;width:17px;padding:0;line-height:1;font-size:11px;color:#a1a3a8;border-radius:3px;flex-shrink:0}
+.sb .sb-chip-wrap>.sb-remark-btn{position:absolute;right:3px;top:3px;z-index:1}.sb .sb-remark-btn.filled{background:#eceef0;color:#333740}.sb .sb-remark-btn:hover{color:#191a1c;background:#e8e9eb}
+.sb .sb-remark-modal{width:min(440px,90vw);box-sizing:border-box;border-radius:14px;padding:22px;gap:14px}.sb-remark-title{display:flex;flex-direction:column;gap:4px}.sb-remark-title>span{font-size:10px;letter-spacing:.1em;color:#888a91;font-weight:700}.sb-remark-title>strong{font-size:24px;letter-spacing:-.04em}.sb-remark-title>small{font-size:12px;color:#666970}.sb .sb-remark-modal textarea{resize:vertical;min-height:110px;width:100%;padding:12px;box-sizing:border-box;font-size:14px;line-height:1.45}.sb-modal-actions{display:flex;justify-content:flex-end;gap:8px}

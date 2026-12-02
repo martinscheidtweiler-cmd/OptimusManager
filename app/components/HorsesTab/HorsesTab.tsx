@@ -103,6 +103,8 @@ export default function HorsesTab({
   const [showAllActivity, setShowAllActivity] = useState(false)
   const [archivingHorseId, setArchivingHorseId] = useState<string | null>(null)
   const [listFeedback, setListFeedback] = useState('')
+  const [planningSaving,setPlanningSaving]=useState<string|null>(null)
+  const [planningOnly,setPlanningOnly]=useState(false)
 
   const [vaccinations, setVaccinations] = useState<Vaccination[]>([])
   const [vaccinationsLoading, setVaccinationsLoading] = useState(false)
@@ -304,14 +306,15 @@ export default function HorsesTab({
             ? horse.active !== false
             : horse.active === false
 
-      return matchesSearch && matchesActive
+      return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true)
     })
-  }, [horses, search, activeFilter])
+  }, [horses, search, activeFilter, planningOnly])
 
   const selectedHorse = useMemo(() => {
     return horses.find((horse) => horse.id === selectedHorseId) || null
   }, [horses, selectedHorseId])
 
+  const togglePlanning=async(horse:Horse)=>{setPlanningSaving(horse.id);setListFeedback('');const value=horse.show_in_rider_planning!==true;try{const {data,error}=await supabase.from('horses').update({show_in_rider_planning:value}).eq('id',horse.id).select('id').single();if(error||!data)throw Error(error?.message||'No permission');setHorses(current=>current.map(h=>h.id===horse.id?{...h,show_in_rider_planning:value}:h));setListFeedback(value?'Added to planning board.':'Removed from planning selection; existing activities are preserved.')}catch(e){setListFeedback(e instanceof Error?e.message:'Could not save planning selection')}finally{setPlanningSaving(null)}}
   const openHorseEdit = (horse: Horse) => setEditingHorse(horse)
 
   const saveHorseEdits = async (horse: Horse, values: HorseEditValues) => {
@@ -683,7 +686,7 @@ export default function HorsesTab({
           />
         </div>
 
-        <div className={styles.filters}>
+        <div className={styles.filters}><label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,whiteSpace:"nowrap"}}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
           <select
             className={styles.filter}
             value={activeFilter}
@@ -719,7 +722,7 @@ export default function HorsesTab({
               >
                 <div className={styles.nameCell}>
                   <button type="button" className={styles.nameOpenButton} onClick={() => void openHorse(horse)} aria-label={`Open details for ${getHorseDisplayName(horse)}`}>{getHorseDisplayName(horse)}</button>
-                  <div className={styles.nameMetadata}>
+                  <div className={styles.nameMetadata}><label style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:11,color:"#555",cursor:"pointer"}}><input type="checkbox" style={{accentColor:"#252525"}} checked={horse.show_in_rider_planning===true} disabled={planningSaving!==null||horse.active===false} onChange={()=>void togglePlanning(horse)}/> Planning</label>
                     {horse.horse_number ? <span className={styles.numberBadge}>No. {horse.horse_number}</span> : null}
                   </div>
                 </div>

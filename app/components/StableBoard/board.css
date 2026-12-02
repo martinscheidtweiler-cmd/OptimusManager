@@ -177,3 +177,34 @@
 .sb .sb-ride-number{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;margin-right:5px;border-radius:4px;background:#e8eaed;color:#42464d;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums;vertical-align:middle;padding:0 3px;box-sizing:border-box}
 .sb.sb-dark-daily .sb-ride-number{background:#34373e;color:#f2f3f5;border:1px solid #494c55}
 .sb.sb-dark-daily .sb-chip.done .sb-ride-number{color:#a5b0aa;background:#292e2d;border-color:#393f3d}
+
+/* Branded weekly proposal: black header, light working surface. */
+.sb.sb-proposal{background:#f4f4f5;padding:8px;gap:8px;color:#191a1c}
+.sb.sb-proposal header{background:#0d0e10;color:#fff;border:1px solid #222328;border-radius:7px;min-height:74px;padding:8px 14px;gap:9px}
+.sb-proposal .sb-logo{display:flex;align-items:center;justify-content:center;flex-shrink:0;padding-right:15px;margin-right:3px;border-right:1px solid #505157}
+.sb-proposal .sb-logo img{width:125px;height:53px;object-fit:contain}
+.sb-proposal .sb-brand{display:flex;flex-direction:column-reverse;gap:3px;margin-right:12px}
+.sb-proposal header .sb-brand strong{color:#fff;font-size:23px;font-weight:650;letter-spacing:-.04em}
+.sb-proposal .sb-brand>span{color:#b4b5bc;letter-spacing:.04em;font-size:10px;font-weight:500}
+.sb.sb-proposal header button{background:#121316;border:1px solid #47484e;color:#f5f5f6;min-height:33px;padding:6px 12px;border-radius:6px}
+.sb.sb-proposal header button:hover{background:#303136}
+.sb.sb-proposal header button.sb-primary{background:#f7f7f8;border-color:#f7f7f8;color:#18191b;font-weight:650}
+.sb.sb-proposal header button.sb-primary:hover{background:#e2e3e5}
+.sb-proposal .sb-week-range{border:1px solid #47484e;border-radius:6px;padding:8px 12px;font-size:11px;white-space:nowrap;color:#f2f2f4}
+.sb-proposal .sb-panels section{border-color:#dfe0e3;border-radius:7px;box-shadow:none}
+.sb-proposal .sb-palette h2{background:#17181b;color:#f7f7f8;border-color:#17181b;font-size:11px;letter-spacing:.05em}
+.sb-proposal .sb-palette h2 small{color:#c4c6cc}
+.sb-proposal .sb-weekly h2{font-size:11px;font-weight:750}
+.sb-proposal .sb-weekly thead th{background:#f6f7f8}
+.sb-proposal .sb-weekly tbody th:first-child,.sb-proposal .sb-weekly thead th:first-child{width:174px}
+.sb-proposal .sb-weekly tbody th:first-child{background:#f9f9fa}
+.sb-proposal .sb-weekly tbody tr{height:30px}
+.sb-proposal .sb-weekly tbody th,.sb-proposal .sb-weekly tbody td{border-color:#e7e8eb}
+.sb-proposal .sb-weekly tbody .sb-horse-row-name>span{font-size:11px;font-weight:650}
+.sb-proposal .sb-template-group h3{font-size:13px;font-weight:650}
+.sb-proposal .sb-template-group{padding:8px 4px 11px;margin-bottom:4px}
+.sb-proposal .sb-template{min-height:27px;padding:4px 7px;border-radius:5px}
+.sb-proposal .sb-template strong{font-size:10px}
+.sb-proposal .sb-palette-filters{padding:8px 10px}
+.sb-proposal .sb-person-tabs{padding:7px 10px}
+@media(max-width:1100px){.sb-proposal .sb-logo img{width:90px;height:45px}.sb-proposal header .sb-brand strong{font-size:19px}.sb.sb-proposal header{gap:6px;padding:6px 10px}.sb.sb-proposal header button{padding:5px 8px}.sb-proposal .sb-week-range{padding:6px 8px}}

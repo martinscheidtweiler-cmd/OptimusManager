@@ -99,10 +99,12 @@ export default function LanguageProvider({ children }: { children: React.ReactNo
     findSlot()
     const observer = new MutationObserver(findSlot)
     observer.observe(document.body, { childList: true, subtree: true })
-    mobileQuery.addEventListener('change', findSlot)
+    if (typeof mobileQuery.addEventListener === 'function') mobileQuery.addEventListener('change', findSlot)
+    else if (typeof mobileQuery.addListener === 'function') mobileQuery.addListener(findSlot)
     return () => {
       observer.disconnect()
-      mobileQuery.removeEventListener('change', findSlot)
+      if (typeof mobileQuery.removeEventListener === 'function') mobileQuery.removeEventListener('change', findSlot)
+      else if (typeof mobileQuery.removeListener === 'function') mobileQuery.removeListener(findSlot)
     }
   }, [])
   const [locale, setLocale] = useState<Locale>('en')
@@ -127,7 +129,7 @@ export default function LanguageProvider({ children }: { children: React.ReactNo
         } else if (record.type === 'characterData' && record.target instanceof Text) {
           translateTree(record.target, savedLocale())
         } else {
-          record.addedNodes.forEach((node) => translateTree(node, savedLocale()))
+          for (let i = 0; i < record.addedNodes.length; i++) translateTree(record.addedNodes[i], savedLocale())
         }
       }
     })

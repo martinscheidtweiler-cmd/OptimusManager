@@ -21,5 +21,9 @@ jobs:
         run: npx tsc --noEmit
       - name: ESLint
         run: npm run lint
+      - name: Stable board ESLint
+        if: ${{ !cancelled() }}
+        run: npx eslint app/components/StableBoard app/stable-board app/manager/page.tsx
       - name: Production build (no Vercel deployment)
+        if: ${{ !cancelled() }}
         run: npm run build

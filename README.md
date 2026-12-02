@@ -48,3 +48,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Deployment refresh: weekly planning layout -->
 
 <!-- Deployment refresh: compact rider queues -->
+
+<!-- Deployment refresh: final stable board roster and layout -->

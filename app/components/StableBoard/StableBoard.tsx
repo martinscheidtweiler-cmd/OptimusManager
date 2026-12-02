@@ -66,7 +66,7 @@ export default function StableBoard({kiosk=false}:{kiosk?:boolean}){
  const showPlanner=!kiosk||unlock
  const palette=showPlanner
  const canEdit=canPlan&&(draft||(!kiosk&&role==='admin'))
- const boardOrder=['terry','dimme','lenne','zanna','barat','sofia','martin']
+ const boardOrder=['terry','dimme','lenne','zanna','barat','sofia','martin','sandro']
  const boardPeople=people.filter(p=>boardOrder.includes(p.name.trim().toLowerCase())).sort((a,b)=>boardOrder.indexOf(a.name.trim().toLowerCase())-boardOrder.indexOf(b.name.trim().toLowerCase()))
  const personById=new Map(people.map(p=>[p.id,p]))
  const visible=items.filter(i=>showPlanner&&canPlan?true:i.published!==draft)
@@ -108,7 +108,7 @@ export default function StableBoard({kiosk=false}:{kiosk?:boolean}){
  const displayedPeople=focusPerson===null?templatePeople:templatePeople.filter(p=>p.id===focusPerson)
  const dailyActivities=showEmpty?activities:activities.filter(a=>dailyItems.some(i=>i.activity===a))
  const dailyPeople=dailyItems.some(i=>!i.person_id||!boardPeople.some(p=>p.id===i.person_id))?[{id:'',name:'Unassigned',role:''},...boardPeople]:boardPeople
- function templateActivities(p:Person){return p.id&&(/rider/i.test(p.role)||p.name.toLowerCase()==='martin')?['Jumping','Flatwork','Lunging','Walker','Field','Hack','Handwalk']:p.id?['Walker','Field','Paddock','Handwalk','Vet','Other']:['Walker','Field','Paddock','Rest','Vet','Farrier','Other']}
+ function templateActivities(p:Person){const name=p.name.trim().toLowerCase();if(!p.id)return ['Walker','Field','Paddock','Rest','Vet','Farrier','Other'];if(['terry','dimme'].includes(name))return ['Jumping','Flatwork','Competition','Lunging','Other'];if(['lenne','zanna'].includes(name))return ['Flatwork','Lunging','Walker','Handwalk','Other'];if(['barat','sofia','martin','sandro'].includes(name))return ['Lunging','Walker','Handwalk','Field','Other'];return ['Walker','Field','Paddock','Handwalk','Vet','Other']}
  function selectTemplate(p:Person,a:string){setPerson(p.id);setActivity(a);setTemplateSelected(true)}
  
  if(!ready)return <div className="sb">Loading board…</div>

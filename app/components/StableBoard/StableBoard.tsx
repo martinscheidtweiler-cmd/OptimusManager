@@ -58,7 +58,7 @@ export default function StableBoard({kiosk=false}:{kiosk?:boolean}){
  const [focusPerson,setFocusPerson]=useState<string|null>(null)
  const [showEmpty,setShowEmpty]=useState(false)
  const [compact,setCompact]=useState(true)
- const [unlock,setUnlock]=useState(false),[editing,setEditing]=useState<Item|null>(null),[width,setWidth]=useState(68)
+ const [unlock,setUnlock]=useState(false),[editing,setEditing]=useState<Item|null>(null),[width,setWidth]=useState(80)
  const lock=useRef<ReturnType<typeof setTimeout>|null>(null)
  const savingRef=useRef(false),loadVersion=useRef(0)
  const week=monday(day),days=Array.from({length:7},(_,i)=>offset(week,i))

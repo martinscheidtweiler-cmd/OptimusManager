@@ -60,3 +60,17 @@
 .sb-kiosk .sb-daily .sb-task-clock strong{font-size:19px}
 .sb-kiosk .sb-daily .sb-clock-symbol{width:24px;height:24px;font-size:18px}
 .sb-kiosk .sb-daily .sb-start-hint{font-size:11px}
+
+/* Workload matrix directly beneath the weekdays, with aligned columns. */
+.sb .sb-weekly thead tr.sb-load-heading th{position:static;height:auto;padding:5px 4px;background:#edf1f5;text-align:center;font-size:13px;font-weight:800}
+.sb .sb-weekly thead tr.sb-load-heading th:first-child{position:sticky;left:0;text-align:left;font-size:9px;letter-spacing:.04em}
+.sb .sb-weekly thead tr.sb-load-heading th small{font-size:9px}
+.sb .sb-weekly thead tr.sb-load-row th{position:static;height:auto;padding:3px 4px;background:hsl(var(--sb-hue) var(--sb-sat) 97%);text-align:center;vertical-align:middle}
+.sb .sb-weekly thead tr.sb-load-row th:first-child{position:sticky;left:0;text-align:left;background:hsl(var(--sb-hue) var(--sb-sat) 94%);z-index:1}
+.sb .sb-weekly thead tr.sb-load-row th.chosen,.sb .sb-weekly thead tr.sb-load-heading th.chosen{box-shadow:inset 2px 0 #8399b550,inset -2px 0 #8399b550}
+.sb-load-name{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700}
+.sb-load-count{display:inline-flex;justify-content:center;align-items:center;min-width:24px;padding:2px 5px;border-radius:5px;color:#85909e;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.sb-load-count.has-load{background:hsl(var(--sb-hue) var(--sb-sat) 85%);color:hsl(var(--sb-hue) var(--sb-sat) 22%)}
+.sb-kiosk .sb-load-count{font-size:15px;min-width:32px}
+.sb-kiosk .sb-load-name{font-size:12px}
+.sb-palette-load{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:0;color:hsl(var(--sb-hue) var(--sb-sat) 25%)}

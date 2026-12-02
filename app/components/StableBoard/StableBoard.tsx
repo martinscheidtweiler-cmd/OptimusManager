@@ -20,7 +20,7 @@ function TaskClock({item}:{item:Item}){
  const start=item.started_at?Date.parse(item.started_at):NaN
  const end=active?now:item.finished_at?Date.parse(item.finished_at):NaN
  const seconds=Number.isFinite(start)&&Number.isFinite(end)?Math.max(0,Math.floor((end-start)/1000)):null
- const duration=seconds===null?'—':(seconds>=3600?Math.floor(seconds/3600)+':':'')+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
+ const duration=seconds===null?'—':(seconds>=3600?Math.floor(seconds/3600)+':':'')+('0'+Math.floor(seconds/60)%60).slice(-2)+':'+('0'+seconds%60).slice(-2)
  return <span className={'sb-task-clock '+(active?'running':'completed')}><span className="sb-clock-symbol" aria-hidden="true">{active?'◷':'✓'}</span><span className="sb-clock-text">{active?'IN PROGRESS':'DONE'}</span><strong>{duration}</strong></span>
 }
 function ActivityIcon({activity}:{activity:string}){
@@ -35,10 +35,10 @@ type Item={id:string;horse_id:string;day:string;activity:string;person_id:string
 type Drag={horse?:string;item?:Item;template?:{activity:string;person:string|null};queue?:boolean;horseRow?:boolean}
 type Target={day:string;horse?:string;activity?:string;person?:string|null;queueId?:string;horseRowId?:string}
 function horseDisplayName(h:Horse){const registered=h.registered_name?.trim();if(registered)return registered;const legacy=(h.name||'').replace(/^\d+\s*/, '').trim();if(legacy&&legacy!==h.name)return legacy;if(/^\d+$/.test((h.name||'').trim()))return 'Name to confirm';return h.name||'Unnamed horse'}
-function today(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels'}).format(new Date())}
+function today(){const now=new Date();const y=now.getUTCFullYear();const lastSunday=(month:number)=>{const d=new Date(Date.UTC(y,month+1,0,1));d.setUTCDate(d.getUTCDate()-d.getUTCDay());return d.getTime()};const summer=now.getTime()>=lastSunday(2)&&now.getTime()<lastSunday(9);return new Date(now.getTime()+(summer?2:1)*3600000).toISOString().slice(0,10)}
 function offset(d:string,n:number){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
 function monday(d:string){return offset(d,-((new Date(d+'T12:00:00Z').getUTCDay()+6)%7))}
-function label(d:string){return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}
+function label(d:string){const x=new Date(d+'T12:00:00Z');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' '+x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]}
 function Chip({id,drag,children,enabled,click,activity,state,person,title,onRemark}:{id:string;drag:Drag;children:React.ReactNode;enabled:boolean;click:()=>void;activity?:string;state?:string;person?:Person;title?:string;onRemark?:()=>void}){
  const {setNodeRef,listeners,attributes,isDragging}=useDraggable({id,data:drag,disabled:!enabled})
  return <div className={'sb-chip-wrap'+(onRemark?' has-remark':'')}><button ref={setNodeRef} className={'sb-chip '+(state||'')+(isDragging?' dragging':'')} data-activity={activity} style={tone(person,activity)} title={title} aria-label={title} onClick={click} {...attributes} {...listeners}>{children}</button>{onRemark&&<button type="button" className={'sb-remark-btn'+(drag.item?.remark?' filled':'')} title={drag.item?.remark||'Add remark'} aria-label="Activity remark" onClick={onRemark}>☰</button>}</div>

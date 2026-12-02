@@ -133,3 +133,5 @@
 .sb .sb-daily th:first-child,.sb.sb-compact .sb-daily th:first-child{width:118px;background:#eceef0;color:#3c4148;border-right:1px solid #dfe2e5;padding:7px 10px}
 .sb .sb-daily thead th:first-child{background:#e2e5e8;color:#555b63;font-weight:650}
 .sb .sb-daily .sb-activity-code,.sb.sb-kiosk .sb-daily .sb-activity-code{font-size:11px;letter-spacing:0;font-weight:650;color:#41464d;line-height:1.3}
+
+.sb-horse-row-name{display:flex;align-items:center;gap:4px;min-height:23px;overflow-wrap:anywhere}.sb-horse-row-name>span{flex:1;min-width:0}.sb-horse-row-name.over{background:#e2e5e9;outline:1px solid #7d858f;border-radius:4px}.sb-horse-row-name .sb-queue-grip{flex-shrink:0;cursor:grab;color:#9a9da3;touch-action:none}.sb-horse-row-name .sb-queue-grip:active{cursor:grabbing}

@@ -40,3 +40,23 @@
 .sb .sb-chip{min-width:0}
 .sb-kiosk .sb-daily table{min-width:var(--sb-daily-min-kiosk,940px)}
 .sb-kiosk .sb-weekly th:first-child{width:160px}
+
+/* Execution states: clear, persistent completion and live elapsed time. */
+.sb .sb-chip .sb-start-hint{display:flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.045em;opacity:.76;margin-top:1px}
+.sb .sb-chip .sb-task-clock{display:flex;align-items:center;gap:5px;border-radius:5px;padding:5px 6px;font-size:10px;font-weight:800;letter-spacing:.02em;min-width:0;box-sizing:border-box;flex-wrap:wrap}
+.sb-task-clock strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:0;white-space:nowrap}
+.sb-task-clock .sb-clock-symbol{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:19px;height:19px;border-radius:50%;font-size:15px;line-height:1}
+.sb-task-clock.running{background:#ffedc5;color:#75430b}
+.sb-task-clock.running .sb-clock-symbol{background:#f5be51;color:#563302}
+.sb-task-clock.completed{background:#d9f2e2;color:#17623c}
+.sb-task-clock.completed .sb-clock-symbol{background:#187b48;color:white}
+.sb .sb-chip.started{opacity:1;border:2px solid #d99025;border-left:4px solid hsl(var(--sb-hue) var(--sb-sat) 40%);box-shadow:0 0 0 2px #e9a43d22}
+.sb .sb-chip.done{opacity:1;border:2px solid #278452;border-left:4px solid #278452;box-shadow:none;background:color-mix(in srgb,hsl(var(--sb-hue) var(--sb-sat) var(--sb-light)) 45%,#fff)}
+.sb .sb-chip.done .sb-horse-name{color:#284b39}
+.sb-weekly .sb-task-clock{padding:3px;gap:3px}
+.sb-weekly .sb-task-clock .sb-clock-text{font-size:8px}
+.sb-weekly .sb-task-clock strong{font-size:11px}
+.sb-kiosk .sb-daily .sb-task-clock{padding:6px 7px;font-size:11px}
+.sb-kiosk .sb-daily .sb-task-clock strong{font-size:19px}
+.sb-kiosk .sb-daily .sb-clock-symbol{width:24px;height:24px;font-size:18px}
+.sb-kiosk .sb-daily .sb-start-hint{font-size:11px}

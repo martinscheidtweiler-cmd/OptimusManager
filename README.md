@@ -46,3 +46,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Deployment refresh: 2026-12-02 -->
 
 <!-- Deployment refresh: weekly planning layout -->
+
+<!-- Deployment refresh: compact rider queues -->

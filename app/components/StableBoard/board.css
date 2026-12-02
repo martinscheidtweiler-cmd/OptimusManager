@@ -208,3 +208,5 @@
 .sb-proposal .sb-palette-filters{padding:8px 10px}
 .sb-proposal .sb-person-tabs{padding:7px 10px}
 @media(max-width:1100px){.sb-proposal .sb-logo img{width:90px;height:45px}.sb-proposal header .sb-brand strong{font-size:19px}.sb.sb-proposal header{gap:6px;padding:6px 10px}.sb.sb-proposal header button{padding:5px 8px}.sb-proposal .sb-week-range{padding:6px 8px}}
+
+.sb .sb-view-switch{display:inline-flex;align-items:center;gap:2px;background:#eceef0;border:1px solid #e1e3e6;padding:2px;border-radius:7px}.sb .sb-view-switch button{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;min-height:27px;padding:4px 10px;color:#686b71;font-size:11px}.sb .sb-view-switch button.active{background:#fff;border-color:#dedfe2;color:#191a1c;box-shadow:0 1px 2px #0000000a}.sb-proposal-count{font-size:10px;font-weight:700;color:#797d83;min-width:17px;text-align:center;border-radius:4px;padding:1px 4px;background:#e2e4e6}.sb-proposal-count.has-proposals{background:#292b30;color:white}

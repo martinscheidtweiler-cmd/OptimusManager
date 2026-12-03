@@ -50,3 +50,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Deployment refresh: compact rider queues -->
 
 <!-- Deployment refresh: final stable board roster and layout -->
+
+<!-- Trigger production deployment for board update c2b8ac5. -->

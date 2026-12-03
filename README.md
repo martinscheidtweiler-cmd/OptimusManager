@@ -54,3 +54,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Trigger production deployment for board update c2b8ac5. -->
 
 <!-- Production deployment: approved Stable Board layout and touch controls f8cd01b. -->
+
+<!-- Deploy manager headerless navigation and Farrier redesign d8386b4. -->

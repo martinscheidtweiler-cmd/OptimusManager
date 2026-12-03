@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
+import { openMedicalFile } from './secureMedicalFile'
 import { useLocale } from '../LanguageProvider'
 import styles from './XraysTab.module.css'
 
@@ -81,8 +82,7 @@ export default function XraysTab({ onBack }: Props) {
           supabase
             .from('horses')
             .select('id, name, horse_number, registered_name, active, horse_type, birth_date')
-            .eq('active', true)
-            .order('name', { ascending: true }),
+                        .order('name', { ascending: true }),
 
           supabase
             .from('horse_xray_records')
@@ -273,7 +273,6 @@ export default function XraysTab({ onBack }: Props) {
         surgery_done: false,
       }
 
-      console.log('XRAY INSERT PAYLOAD:', payload)
 
       const { error } = await supabase.from('horse_xray_records').insert(payload)
 
@@ -496,13 +495,13 @@ export default function XraysTab({ onBack }: Props) {
 
                       <div className={styles.xrayLinks}>
                         {record.xray_url && (
-                          <a href={record.xray_url} target="_blank" rel="noreferrer">
+                          <a href="#" onClick={e=>{e.preventDefault();void openMedicalFile('horse-xrays',record.xray_url!).catch(err=>alert(String(err)))}} target="_blank" rel="noreferrer">
                             Open x-ray
                           </a>
                         )}
 
                         {record.report_url && (
-                          <a href={record.report_url} target="_blank" rel="noreferrer">
+                          <a href="#" onClick={e=>{e.preventDefault();void openMedicalFile('horse-xrays',record.report_url!).catch(err=>alert(String(err)))}} target="_blank" rel="noreferrer">
                             Open report
                           </a>
                         )}

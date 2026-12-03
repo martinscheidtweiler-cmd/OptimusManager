@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
+import { openMedicalFile } from './secureMedicalFile'
 import { useLocale } from '../LanguageProvider'
 import styles from './LabResultsTab.module.css'
 
@@ -63,8 +64,7 @@ export default function LabResultsTab({ onBack }: Props) {
           supabase
             .from('horses')
             .select('id, name, active')
-            .eq('active', true)
-            .order('name', { ascending: true }),
+                        .order('name', { ascending: true }),
 
           supabase
             .from('horse_lab_results')
@@ -466,7 +466,7 @@ export default function LabResultsTab({ onBack }: Props) {
                           <div className={styles.fileActions}>
                             {record.partial_file_url && (
                               <a
-                                href={record.partial_file_url}
+                                href="#" onClick={e=>{e.preventDefault();void openMedicalFile('horse-lab-results',record.partial_file_url!).catch(err=>alert(String(err)))}}
                                 target="_blank"
                                 rel="noreferrer"
                                 className={styles.openFileButton}
@@ -504,7 +504,7 @@ export default function LabResultsTab({ onBack }: Props) {
                           <div className={styles.fileActions}>
                             {record.final_file_url && (
                               <a
-                                href={record.final_file_url}
+                                href="#" onClick={e=>{e.preventDefault();void openMedicalFile('horse-lab-results',record.final_file_url!).catch(err=>alert(String(err)))}}
                                 target="_blank"
                                 rel="noreferrer"
                                 className={styles.openFileButton}

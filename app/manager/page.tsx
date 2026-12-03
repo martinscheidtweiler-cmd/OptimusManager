@@ -11,7 +11,6 @@ import EarthTab from '@/app/components/EarthTab/EarthTab'
 import MoveDialog from '@/app/components/MoveDialog/MoveDialog'
 import PlaceTab from '@/app/components/PlaceTab/PlaceTab'
 import FarrierTab from '@/app/components/FarrierTab/FarrierTab'
-import StockTab from '@/app/components/StockTab/StockTab'
 
 import StableBoard from '@/app/components/StableBoard/StableBoard'
 import StaffDashboard from '@/app/components/StaffDashboard/StaffDashboard'
@@ -27,7 +26,6 @@ const modules:NavItem[]=[
  {key:'Place',label:'Locaties',symbol:'⌖'},
  {key:'Earth',label:'Optimus Earth',symbol:'◎'},
  {key:'Farrier',label:'Hoefsmid',symbol:'∷'},
- {key:'Stock',label:'Medicatie',symbol:'▤'},
  {key:'Staff',label:'Personeel',symbol:'▥'},
  {key:'Planning',label:'Planning',symbol:'▦'},
 ]
@@ -36,7 +34,7 @@ const validModules=new Set<Module>(modules.map(m=>m.key))
 function initialModule():Module{
  if(typeof window==='undefined')return 'Today'
  const value=new URLSearchParams(window.location.search).get('tab') as Module|null
- return value&&validModules.has(value)?value:'Today'
+ return value==='Stock'?'Stock':value&&validModules.has(value)?value:'Today'
 }
 
 export default function ManagerModules(){
@@ -116,7 +114,7 @@ export default function ManagerModules(){
    case 'Place':return <PlaceTab key={moveVersion} onMove={()=>setMove({})}/>
    case 'Earth':return <EarthTab key={moveVersion}/>
    case 'Farrier':return <FarrierTab key={farrierKey} initialHorseId={farrierInitialHorseId || undefined}/>
-   case 'Stock':return <StockTab/>
+   case 'Stock':return <VetTab initialSection="Medicine stock"/>
    case 'Staff':return <StaffDashboard/>
    case 'Planning':return <StableBoard/>
   }
@@ -128,7 +126,7 @@ export default function ManagerModules(){
    <aside className="td-sidebar">
      <div className="td-brandline"><Image src="/optimus-logo-white.png" alt="Optimus" width={220} height={112} className="td-brandmark" priority/></div>
      <nav className="td-nav" aria-label="Optimus modules">
-       {modules.map(m=><button type="button" key={m.key} className={active===m.key?'active':''} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span>{m.label}</button>)}
+       {modules.map(m=><button type="button" key={m.key} className={(active===m.key||(active==='Stock'&&m.key==='Vet'))?'active':''} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span>{m.label}</button>)}
        <button type="button" className="td-side-move" onClick={()=>setMove({})}><span>↔</span>Move horses</button>
      </nav>
      <div className="td-sidefoot"><div className="td-language-slot" data-language-slot/><div className="td-side-profile"><div className="td-avatar">{name.slice(0,2).toUpperCase()}</div><div><strong>{name}</strong><small>Beheerder</small></div></div><button className="td-logout" type="button" onClick={()=>void signOut()}>Uitloggen</button></div>

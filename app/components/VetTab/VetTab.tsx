@@ -1,207 +1,131 @@
 'use client'
-
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../lib/supabaseClient'
-import { useLocale } from '../LanguageProvider'
-import styles from './VetTab.module.css'
-import XraysTab from './XraysTab'
-import LabResultsTab from './LabResultsTab'
+import React,{useCallback,useEffect,useRef,useState} from 'react'
+import {supabase} from '@/app/lib/supabaseClient'
+import StockTab from '../StockTab/StockTab'
 import VetVisitsTab from './VetVisitsTab'
-import MedicinesTab from './MedicinesTab'
 import VaccinationsTab from './VaccinationsTab'
 import DewormingTab from './DewormingTab'
-
-type VetMenu = 'Visits' | 'Xray' | 'Lab Results' | 'Vaccinations' | 'Deworming' | 'Medicines'
-type InitialRequest = { menu: 'Vaccinations' | 'Deworming' | 'Visits'; horseId: string; vaccineType?: 'flu_tetanus' | 'rhino' } | null
-type Horse = { id: string; name: string; active: boolean | null }
-type PreventiveRecord = { id: string; horse_id: string; vaccine_type?: string; administered_on: string; next_due_on: string | null }
-type FollowUp = { id: string; horse_id: string; complaint: string; followup_on: string | null; action_required: boolean; is_done: boolean }
-type VetAppointment = { id: string; visit_date: string; status: 'planned' | 'done' | 'cancelled'; title: string | null }
-type ExpiryAlert = { id: string; medicine_name: string; expiry_date: string | null; expiry_status: 'expired' | 'expiring_soon' | 'ok'; days_until_expiry: number }
-type QueueItem = { id: string; horse: string; horseId?: string; kind: string; detail: string; due: string; menu: VetMenu; vaccineType?: 'flu_tetanus' | 'rhino'; initialDate?: string; level: 'overdue' | 'upcoming' }
-
-function localDate(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function plusDaysISO(days: number) {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return localDate(date)
-}
-
-function formatShortDate(value: string) {
-  const date = new Date(`${value}T12:00:00`)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(document.documentElement.lang || 'en-GB', { day: 'numeric', month: 'short' })
-}
-
-export default function VetTab({ initialRequest = null }: { initialRequest?: InitialRequest }) {
-  useLocale()
-  const [activeMenu, setActiveMenu] = useState<VetMenu | null>(initialRequest?.menu || null)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [horses, setHorses] = useState<Horse[]>([])
-  const [vaccinations, setVaccinations] = useState<PreventiveRecord[]>([])
-  const [deworming, setDeworming] = useState<PreventiveRecord[]>([])
-  const [followUps, setFollowUps] = useState<FollowUp[]>([])
-  const [appointments, setAppointments] = useState<VetAppointment[]>([])
-  const [expiryAlerts, setExpiryAlerts] = useState<ExpiryAlert[]>([])
-  const [quickStartMenu, setQuickStartMenu] = useState<VetMenu | null>(null)
-  const [quickStartHorseId, setQuickStartHorseId] = useState('')
-  const [entryHorseId, setEntryHorseId] = useState<string | null>(initialRequest?.horseId || null)
-  const [entryVaccineType, setEntryVaccineType] = useState<'flu_tetanus' | 'rhino'>(initialRequest?.vaccineType || 'flu_tetanus')
-  const [entryDate, setEntryDate] = useState<string | null>(null)
-
-  const loadOverview = useCallback(async () => {
-    const [horseResult, vaccinationResult, dewormingResult, followUpResult, appointmentResult, expiryResult] = await Promise.all([
-      supabase.from('horses').select('id,name,active').eq('active', true).order('name'),
-      supabase.from('vaccination_records').select('id,horse_id,vaccine_type,administered_on,next_due_on').order('administered_on', { ascending: false }).limit(2000),
-      supabase.from('deworming_records').select('id,horse_id,administered_on,next_due_on').order('administered_on', { ascending: false }).limit(2000),
-      supabase.from('vet_visit_items').select('id,horse_id,complaint,followup_on,action_required,is_done').order('created_at', { ascending: false }).limit(2000),
-      supabase.from('vet_visits').select('id,visit_date,status,title').eq('status', 'planned').order('visit_date').limit(300),
-      supabase.from('medicine_expiry_warning_view').select('id,medicine_name,expiry_date,expiry_status,days_until_expiry').in('expiry_status', ['expired', 'expiring_soon']).order('expiry_date').limit(100),
-    ])
-    const firstError = horseResult.error || vaccinationResult.error || dewormingResult.error || followUpResult.error || appointmentResult.error || expiryResult.error
-    if (firstError) {
-      setLoadError('Health overview could not be loaded. Try again.')
-      setLoading(false)
-      return
-    }
-    setHorses((horseResult.data || []) as Horse[])
-    setVaccinations((vaccinationResult.data || []) as PreventiveRecord[])
-    setDeworming((dewormingResult.data || []) as PreventiveRecord[])
-    setFollowUps((followUpResult.data || []) as FollowUp[])
-    setAppointments((appointmentResult.data || []) as VetAppointment[])
-    setExpiryAlerts((expiryResult.data || []) as ExpiryAlert[])
-    setLoading(false)
-  }, [])
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => { void loadOverview() })
-    return () => window.cancelAnimationFrame(frame)
-  }, [loadOverview])
-
-  const queue = useMemo(() => {
-    const today = localDate()
-    const horizon = plusDaysISO(30)
-    const horseNames = new Map(horses.map((horse) => [horse.id, horse.name]))
-    const items: QueueItem[] = []
-
-    const latestBy = <T extends PreventiveRecord>(records: T[], keyFor: (record: T) => string) => {
-      const result = new Map<string, T>()
-      for (const record of records) {
-        const key = keyFor(record)
-        if (!result.has(key)) result.set(key, record)
-      }
-      return result.values()
-    }
-
-    for (const record of latestBy(vaccinations, (item) => `${item.horse_id}:${item.vaccine_type || 'vaccine'}`)) {
-      if (!record.next_due_on || record.next_due_on > horizon || !horseNames.has(record.horse_id)) continue
-      const vaccineType = record.vaccine_type === 'rhino' ? 'rhino' : 'flu_tetanus'
-      items.push({ id: `vaccine-${record.id}`, horse: horseNames.get(record.horse_id) || 'Horse', horseId: record.horse_id, kind: 'Vaccination', detail: vaccineType === 'rhino' ? 'Rhino' : 'Flu + tetanus', due: record.next_due_on, menu: 'Vaccinations', vaccineType, level: record.next_due_on < today ? 'overdue' : 'upcoming' })
-    }
-    for (const record of latestBy(deworming, (item) => item.horse_id)) {
-      if (!record.next_due_on || record.next_due_on > horizon || !horseNames.has(record.horse_id)) continue
-      items.push({ id: `deworm-${record.id}`, horse: horseNames.get(record.horse_id) || 'Horse', horseId: record.horse_id, kind: 'Deworming', detail: 'Next treatment', due: record.next_due_on, menu: 'Deworming', level: record.next_due_on < today ? 'overdue' : 'upcoming' })
-    }
-    for (const item of followUps) {
-      if (!horseNames.has(item.horse_id) || (item.is_done && (!item.followup_on || item.followup_on > horizon))) continue
-      const due = item.followup_on || today
-      if (due > horizon) continue
-      items.push({ id: `followup-${item.id}`, horse: horseNames.get(item.horse_id) || 'Horse', horseId: item.horse_id, kind: 'Vet follow-up', detail: item.complaint, due, menu: 'Visits', level: due < today ? 'overdue' : 'upcoming' })
-    }
-    for (const visit of appointments) {
-      if (visit.visit_date > horizon) continue
-      items.push({ id: `visit-${visit.id}`, horse: 'Scheduled visit', kind: 'Vet appointment', detail: visit.title || 'Appointment', due: visit.visit_date, menu: 'Visits', initialDate: visit.visit_date, level: visit.visit_date < today ? 'overdue' : 'upcoming' })
-    }
-    for (const alert of expiryAlerts) {
-      if (!alert.expiry_date || alert.expiry_status === 'ok') continue
-      items.push({ id: `expiry-${alert.id}`, horse: 'Medicine stock', kind: alert.expiry_status === 'expired' ? 'Expired batch' : 'Expiring batch', detail: alert.medicine_name, due: alert.expiry_date, menu: 'Medicines', level: alert.expiry_status === 'expired' ? 'overdue' : 'upcoming' })
-    }
-    return items.sort((a, b) => a.due.localeCompare(b.due))
-  }, [horses, vaccinations, deworming, followUps, appointments, expiryAlerts])
-
-  const overdueCount = queue.filter((item) => item.level === 'overdue').length
-  const dueSoonCount = queue.filter((item) => item.level === 'upcoming' && item.kind !== 'Expiring batch').length
-  const openFollowUps = followUps.filter((item) => !item.is_done || (item.followup_on && item.followup_on <= plusDaysISO(3))).length
-  const stockAlertCount = expiryAlerts.length
-
-  const open = (menu: VetMenu, horseId?: string, vaccineType: 'flu_tetanus' | 'rhino' = 'flu_tetanus', date?: string) => {
-    setEntryHorseId(horseId || null)
-    setEntryVaccineType(vaccineType)
-    setEntryDate(date || null)
-    setActiveMenu(menu)
-  }
-
-  if (activeMenu === 'Xray') return <XraysTab onBack={() => setActiveMenu(null)} />
-  if (activeMenu === 'Lab Results') return <LabResultsTab onBack={() => setActiveMenu(null)} />
-  if (activeMenu === 'Visits') return <VetVisitsTab initialHorseId={entryHorseId || undefined} initialDate={entryDate || undefined} onBack={() => setActiveMenu(null)} />
-  if (activeMenu === 'Vaccinations') return <VaccinationsTab initialHorseId={entryHorseId || undefined} initialType={entryVaccineType} onBack={() => setActiveMenu(null)} />
-  if (activeMenu === 'Deworming') return <DewormingTab initialHorseId={entryHorseId || undefined} onBack={() => setActiveMenu(null)} />
-  if (activeMenu === 'Medicines') return <div className={styles.subpage}><button type="button" className={styles.backLink} onClick={() => setActiveMenu(null)}>← Care overview</button><MedicinesTab initialUsageHorseId={entryHorseId || undefined} /></div>
-
-  const actions: { menu: VetMenu; title: string; description: string; symbol: string; needsHorse: boolean }[] = [
-    { menu: 'Visits', title: 'Log a vet concern', description: 'Choose a horse and add a concern or follow-up.', symbol: '+', needsHorse: true },
-    { menu: 'Vaccinations', title: 'Record a vaccination', description: 'Choose a horse, vaccine and date.', symbol: '+', needsHorse: true },
-    { menu: 'Deworming', title: 'Record deworming', description: 'Choose a horse, product and date.', symbol: '+', needsHorse: true },
-    { menu: 'Medicines', title: 'Record medicine use', description: 'Choose a horse and record medicine from stock.', symbol: '+', needsHorse: true },
-  ]
-
-  function startQuickEntry(menu: VetMenu) {
-    setQuickStartMenu(menu)
-    setQuickStartHorseId('')
-  }
-
-  function continueQuickEntry() {
-    if (!quickStartMenu || !quickStartHorseId) return
-    open(quickStartMenu, quickStartHorseId)
-    setQuickStartMenu(null)
-    setQuickStartHorseId('')
-  }
-
-  return (
-    <main className={styles.dashboard}>
-      <header className={styles.dashboardHeader}>
-        <div><span className={styles.kicker}>HEALTH & BREEDING</span><h1>Care overview</h1><p>See what needs attention and record care without searching through separate screens.</p></div>
-        <button type="button" className={styles.refreshButton} onClick={() => { setLoadError(''); setLoading(true); void loadOverview() }} disabled={loading}>Refresh</button>
-      </header>
-
-      <section className={styles.summaryGrid} aria-label="Health summary">
-        <article className={`${styles.summaryCard} ${overdueCount ? styles.summaryUrgent : ''}`}><span>Overdue</span><strong>{loading ? '—' : overdueCount}</strong><small>Items needing attention</small></article>
-        <article className={styles.summaryCard}><span>Health items due in 30 days</span><strong>{loading ? '—' : dueSoonCount}</strong><small>Preventive care and appointments</small></article>
-        <article className={styles.summaryCard}><span>Open follow-ups</span><strong>{loading ? '—' : openFollowUps}</strong><small>Veterinary care items</small></article>
-        <article className={styles.summaryCard}><span>Medicine expiry alerts</span><strong>{loading ? '—' : stockAlertCount}</strong><small>Expired or expiring batches</small></article>
-      </section>
-
-      <section className={styles.dashboardSection}>
-        <div className={styles.sectionHead}><div><span className={styles.kicker}>YOUR WORKLIST</span><h2>Upcoming and overdue</h2></div><button type="button" className={styles.textButton} onClick={() => open('Visits')}>Open care history →</button></div>
-        {loadError ? <div className={styles.loadError} role="alert"><span>{loadError}</span><button type="button" onClick={() => void loadOverview()}>Try again</button></div> : loading ? <p className={styles.emptyState}>Loading care items…</p> : queue.length === 0 ? <div className={styles.emptyState}><strong>You’re up to date</strong><span>No overdue items or care due in the next 30 days.</span></div> : (
-          <div className={styles.queueList}>{queue.slice(0, 10).map((item) => <button key={item.id} type="button" className={styles.queueItem} onClick={() => open(item.menu, item.horseId, item.vaccineType, item.initialDate)}><span className={`${styles.queueMarker} ${item.level === 'overdue' ? styles.markerUrgent : ''}`} /><span className={styles.queueHorse}>{item.horse}<small>{item.kind} · {item.detail}</small></span><span className={`${styles.queueDate} ${item.level === 'overdue' ? styles.dateUrgent : ''}`}>{item.level === 'overdue' ? 'Overdue' : 'Due'} · {formatShortDate(item.due)}</span><span className={styles.queueArrow}>→</span></button>)}</div>
-        )}
-      </section>
-
-      <section className={styles.dashboardSection}>
-        <div className={styles.sectionHead}><div><span className={styles.kicker}>QUICK ENTRY</span><h2>What would you like to record?</h2></div></div>
-        <div className={styles.actionGrid}>{actions.map((item) => <button key={item.menu} type="button" className={styles.actionCard} onClick={() => item.needsHorse ? startQuickEntry(item.menu) : open(item.menu)}><span className={styles.actionSymbol}>{item.symbol}</span><strong>{item.title}</strong><span>{item.description}</span></button>)}</div>
-      </section>
-
-      {quickStartMenu && <div className={styles.quickOverlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickStartMenu(null) }}><section className={styles.quickDialog} role="dialog" aria-modal="true" aria-labelledby="quick-entry-title"><div className={styles.quickDialogHead}><div><span className={styles.kicker}>QUICK ENTRY</span><h2 id="quick-entry-title">Choose a horse</h2><p>This will open a new {quickStartMenu === 'Visits' ? 'vet concern' : quickStartMenu === 'Vaccinations' ? 'vaccination record' : quickStartMenu === 'Deworming' ? 'deworming record' : 'medicine usage'} for the selected horse.</p></div><button type="button" className={styles.quickClose} aria-label="Close" onClick={() => setQuickStartMenu(null)}>×</button></div><label className={styles.quickField}>Horse<select autoFocus required value={quickStartHorseId} onChange={(event) => setQuickStartHorseId(event.target.value)}><option value="">Select a horse</option>{horses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name}</option>)}</select></label>{quickStartMenu === 'Vaccinations' && <label className={styles.quickField}>Vaccine<select value={entryVaccineType} onChange={(event) => setEntryVaccineType(event.target.value === 'rhino' ? 'rhino' : 'flu_tetanus')}><option value="flu_tetanus">Flu + tetanus</option><option value="rhino">Rhino</option></select></label>}<div className={styles.quickDialogActions}><button type="button" className={styles.quickCancel} onClick={() => setQuickStartMenu(null)}>Cancel</button><button type="button" className={styles.quickContinue} disabled={!quickStartHorseId} onClick={continueQuickEntry}>Continue to entry →</button></div></section></div>}
-
-      <section className={styles.dashboardSection}>
-        <div className={styles.sectionHead}><div><span className={styles.kicker}>RECORDS</span><h2>Browse health records</h2></div></div>
-        <div className={styles.recordGrid}>
-          <button type="button" onClick={() => open('Visits')}><strong>Vet visits & follow-ups</strong><span>Concerns, appointments, treatment and follow-up notes</span></button>
-          <button type="button" onClick={() => open('Vaccinations')}><strong>Vaccinations</strong><span>Due dates, passport checks and dose history</span></button>
-          <button type="button" onClick={() => open('Deworming')}><strong>Deworming</strong><span>Schedules, treatments and history</span></button>
-          <button type="button" onClick={() => open('Medicines')}><strong>Medicines & stock</strong><span>Products, batches, expiry dates and usage</span></button>
-          <button type="button" onClick={() => open('Xray')}><strong>X-rays</strong><span>Imaging and surgery follow-up</span></button>
-          <button type="button" onClick={() => open('Lab Results')}><strong>Lab results</strong><span>Blood tests and diagnostic reports</span></button>
-        </div>
-      </section>
-    </main>
-  )
+import LabResultsTab from './LabResultsTab'
+import XraysTab from './XraysTab'
+import MedicinesTab from './MedicinesTab'
+import {openMedicalFile} from './secureMedicalFile'
+import './Veterinary.css'
+type InitialRequest={menu:'Vaccinations'|'Deworming'|'Visits';horseId:string;vaccineType?:'flu_tetanus'|'rhino'}|null
+type Horse={id:string;name:string;registered_name:string|null;horse_number:string|null;stable_location:string|null;location:string|null;moved_to_location:string|null;moved_to_detail:string|null;active:boolean;status:string|null;stable_status:string|null}
+type Case={id:string;horse_id:string;visit_id:string|null;complaint:string;complaint_date:string;priority:string;preferred_vet:string|null;case_status:string|null;is_done:boolean;vet_comment:string|null;required_treatment:string|null;followup_on:string|null;outcome:string|null}
+type Visit={id:string;visit_date:string;status:string;title:string|null;veterinarian:string|null;vet_notes:string|null}
+type Plan={id:string;case_id:string;horse_id:string;medicine_id:string|null;instructions:string;authorized_by:string;start_date:string;end_date:string;frequency:number;cancelled_at:string|null}
+type Task={id:string;plan_id:string;day:string;slot:number;completed_at:string|null;completed_by:string|null}
+type Lab={id:string;horse_id:string;vet_case_id:string|null;test_type:string;sample_taken_on:string;result_status:string;partial_file_url:string|null;final_file_url:string|null;result_file_url:string|null;summary:string|null}
+type Xray={id:string;horse_id:string;vet_case_id:string|null;taken_on:string|null;xray_url:string|null;report_url:string|null;note:string|null}
+type DocumentRow={id:string;case_id:string;horse_id:string;category:string;filename:string;object_path:string;created_at:string}
+type EventRow={id:string;case_id:string;event_type:string;details:string;created_at:string}
+type Batch={id:string;medicine_id:string;medicine_name:string;remaining_quantity:number;expiry_date:string|null;lot_number:string|null}
+type Medicine={id:string;name:string}
+type Invoice={id:string;visit_id:string;invoice_file_path:string|null;invoice_file_name:string|null;expected_items:{label:string;checked:boolean}[];review_notes:string|null;review_status:string}
+type Preventive={id:string;horse_id:string;administered_on:string;next_due_on:string|null;product_name:string|null;vaccine_type?:string}
+type Usage={id:string;medicine_id:string;usage_date:string;quantity:number;horse_ids:string[]|null;notes:string|null}
+type Modal='concern'|'visit'|'exam'|'plan'|'complete'|'sample'|'document'|'restriction'|'invoice'|'lab'|''
+const tabs=['Worklist','Vet visits','Treatments','Medicine stock','Laboratory','X-rays & reports','Vaccinations','Deworming','Medical history']
+const labels:Record<string,string>={waiting:'Waiting for vet',scheduled:'Scheduled',treatment:'Under treatment',lab:'Awaiting results',followup:'Follow-up',resolved:'Resolved'}
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+const fmt=(d:string|null|undefined)=>d?d.slice(0,10).split('-').reverse().join('/'):'—'
+const active=(h:Horse)=>h.active&&!['departed','sold','inactive'].includes(h.status||'')&&!['inactive','away'].includes(h.stable_status||'')
+const horseName=(h:Horse|undefined)=>h?.registered_name||h?.name||'Unknown horse'
+const location=(h:Horse|undefined)=>[h?.moved_to_location||h?.stable_location||h?.location,h?.moved_to_location?h.moved_to_detail:null].filter(Boolean).join(' · ')||'Unknown'
+const message=(e:unknown)=>e instanceof Error?e.message:typeof e==='object'&&e!==null&&'message'in e?String(e.message):String(e)
+const statusClass=(s:string)=>'vm-pill vm-'+s.replaceAll(' ','-').toLowerCase()
+export default function VetTab({initialRequest=null,initialSection='Worklist'}:{initialRequest?:InitialRequest;initialSection?:string}){
+const [tab,setTab]=useState(initialRequest?.menu==='Vaccinations'?'Vaccinations':initialRequest?.menu==='Deworming'?'Deworming':initialSection)
+const [horses,setHorses]=useState<Horse[]>([]),[cases,setCases]=useState<Case[]>([]),[visits,setVisits]=useState<Visit[]>([]),[plans,setPlans]=useState<Plan[]>([]),[tasks,setTasks]=useState<Task[]>([]),[labs,setLabs]=useState<Lab[]>([]),[xrays,setXrays]=useState<Xray[]>([]),[docs,setDocs]=useState<DocumentRow[]>([]),[events,setEvents]=useState<EventRow[]>([]),[batches,setBatches]=useState<Batch[]>([]),[medicines,setMedicines]=useState<Medicine[]>([]),[invoices,setInvoices]=useState<Invoice[]>([]),[vaccines,setVaccines]=useState<Preventive[]>([]),[deworm,setDeworm]=useState<Preventive[]>([]),[usage,setUsage]=useState<Usage[]>([])
+const [query,setQuery]=useState(''),[filter,setFilter]=useState('open'),[site,setSite]=useState('All'),[vetFilter,setVetFilter]=useState('All'),[selected,setSelected]=useState<string[]>([]),[detail,setDetail]=useState(''),[historyHorse,setHistoryHorse]=useState(initialRequest?.horseId||''),[visitView,setVisitView]=useState(''),[taskDay,setTaskDay]=useState(today()),[taskFilter,setTaskFilter]=useState('Due and overdue'),[stockMode,setStockMode]=useState('Stock'),[legacy,setLegacy]=useState(false)
+const [modal,setModal]=useState<Modal>(initialRequest?.menu==='Visits'?'concern':''),[caseId,setCaseId]=useState(''),[horseId,setHorseId]=useState(initialRequest?.horseId||''),[horseSearch,setHorseSearch]=useState(''),[vet,setVet]=useState(''),[priority,setPriority]=useState('normal'),[text,setText]=useState(''),[findings,setFindings]=useState(''),[treatment,setTreatment]=useState(''),[procedures,setProcedures]=useState(''),[resultStatus,setResultStatus]=useState('treatment'),[date,setDate]=useState(today()),[end,setEnd]=useState(today()),[followup,setFollowup]=useState(''),[frequency,setFrequency]=useState('1'),[medicine,setMedicine]=useState(''),[batch,setBatch]=useState(''),[quantity,setQuantity]=useState(''),[kind,setKind]=useState('blood'),[file,setFile]=useState<File|null>(null),[taskId,setTaskId]=useState(''),[labId,setLabId]=useState(''),[invoiceId,setInvoiceId]=useState(''),[invoiceItems,setInvoiceItems]=useState<{label:string;checked:boolean}[]>([]),[invoiceStatus,setInvoiceStatus]=useState('to_review'),[examQueue,setExamQueue]=useState<string[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true)
+const lock=useRef(false),request=useRef('')
+const load=useCallback(async()=>{setLoading(true);try{
+const results=await Promise.all([
+supabase.from('horses').select('id,name,registered_name,horse_number,stable_location,location,moved_to_location,moved_to_detail,active,status,stable_status').order('name'),
+supabase.from('vet_visit_items').select('*').order('created_at',{ascending:false}),
+supabase.from('vet_visits').select('*').order('visit_date',{ascending:false}),
+supabase.from('vet_treatment_plans').select('*').order('created_at',{ascending:false}),
+supabase.from('vet_treatment_tasks').select('*').order('day').limit(10000),
+supabase.from('horse_lab_results').select('*').order('sample_taken_on',{ascending:false}),
+supabase.from('horse_xray_records').select('*').order('taken_on',{ascending:false}),
+supabase.from('vet_case_documents').select('*').order('created_at',{ascending:false}),
+supabase.from('vet_case_events').select('*').order('created_at',{ascending:false}),
+supabase.from('medicine_batch_stock_view').select('id,medicine_id,medicine_name,remaining_quantity,expiry_date,lot_number').gt('remaining_quantity',0).order('medicine_name'),
+supabase.from('medicines').select('id,name').order('name'),
+supabase.from('optimus_vet_invoice_checks').select('*'),
+supabase.from('vaccination_records').select('id,horse_id,administered_on,next_due_on,product_name,vaccine_type').order('administered_on',{ascending:false}).limit(3000),
+supabase.from('deworming_records').select('id,horse_id,administered_on,next_due_on,product_name').order('administered_on',{ascending:false}).limit(3000),
+supabase.from('medicine_usage').select('id,medicine_id,usage_date,quantity,horse_ids,notes').order('usage_date',{ascending:false}).limit(3000)])
+for(const r of results)if(r.error)throw new Error(r.error.message)
+setHorses(results[0].data as Horse[]);setCases(results[1].data as Case[]);setVisits(results[2].data as Visit[]);setPlans(results[3].data as Plan[]);setTasks(results[4].data as Task[]);setLabs(results[5].data as Lab[]);setXrays(results[6].data as Xray[]);setDocs(results[7].data as DocumentRow[]);setEvents(results[8].data as EventRow[]);setBatches(results[9].data as Batch[]);setMedicines(results[10].data as Medicine[]);setInvoices(results[11].data as Invoice[]);setVaccines(results[12].data as Preventive[]);setDeworm(results[13].data as Preventive[]);setUsage(results[14].data as Usage[])
+}catch(e){setError(message(e))}finally{setLoading(false)}},[])
+useEffect(()=>{void load()},[load])
+function getHorse(id:string){return horses.find(h=>h.id===id)}
+function getCase(id:string){return cases.find(c=>c.id===id)}
+function getPlan(id:string){return plans.find(p=>p.id===id)}
+function status(c:Case){return c.case_status||(c.is_done?'resolved':c.visit_id&&visits.find(v=>v.id===c.visit_id)?.status==='planned'?'scheduled':c.vet_comment?(c.required_treatment?'treatment':'followup'):'waiting')}
+const live=horses.filter(active),liveCases=cases.filter(c=>live.some(h=>h.id===c.horse_id)),openCases=liveCases.filter(c=>status(c)!=='resolved')
+const currentTasks=tasks.filter(t=>{const p=getPlan(t.plan_id);return p&&!p.cancelled_at&&live.some(h=>h.id===p.horse_id)})
+const dueTasks=currentTasks.filter(t=>!t.completed_at&&t.day<=today())
+const waitingLabs=labs.filter(l=>l.result_status!=='completed'&&l.result_status!=='final'&&live.some(h=>h.id===l.horse_id))
+const matches=(h:Horse|undefined,extra='')=>[horseName(h),h?.name,h?.horse_number,extra].join(' ').toLowerCase().includes(query.toLowerCase())
+const filtered=liveCases.filter(c=>matches(getHorse(c.horse_id),c.complaint)&&(site==='All'||location(getHorse(c.horse_id))===site)&&(vetFilter==='All'||(c.preferred_vet||'Unassigned')===vetFilter)&&(filter==='all'||filter==='open'&&status(c)!=='resolved'||filter==='urgent'&&c.priority==='urgent'&&status(c)!=='resolved'||filter===status(c))).sort((a,b)=>Number(b.priority==='urgent')-Number(a.priority==='urgent')||a.complaint_date.localeCompare(b.complaint_date))
+const detailCase=getCase(detail),currentCase=getCase(caseId),currentPlan=getPlan(tasks.find(t=>t.id===taskId)?.plan_id||'')
+function navigate(t:string){setTab(t);setLegacy(false);setDetail('');setQuery('');setSelected([]);setNotice('');setError('');if(t==='Worklist')setFilter('open');void load()}
+function init(m:Modal,c?:Case){setModal(m);setCaseId(c?.id||'');setHorseId(c?.horse_id||'');setHorseSearch('');setVet(c?.preferred_vet||'');setPriority('normal');setText('');setFindings(c?.vet_comment||'');setTreatment(c?.required_treatment||'');setProcedures('');setResultStatus('treatment');setDate(today());setEnd(today());setFollowup(c?.followup_on||'');setFrequency('1');setMedicine('');setBatch('');setQuantity('');setKind(m==='restriction'?'No Riding':m==='document'?'Report':'blood');setFile(null);setError('');request.current=crypto.randomUUID()}
+function startExam(c:Case,queue:string[]=[]){init('exam',c);setExamQueue(queue.length?queue:[c.id])}
+async function check(p:PromiseLike<{error:{message:string}|null}>){const r=await p;if(r.error)throw new Error(r.error.message)}
+async function run(fn:()=>Promise<void>,close=true){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();if(close)setModal('');await load();setNotice('Saved successfully.')}catch(e){setError(message(e))}finally{lock.current=false;setBusy(false)}}
+async function upload(bucket:string,path:string,f:File){if(f.size>50*1024*1024)throw Error('Maximum file size is 50 MB');await check(supabase.storage.from(bucket).upload(path,f,{upsert:false,contentType:f.type||undefined}))}
+function save(){void run(async()=>{
+if(modal==='concern'){if(!horseId||!text.trim())throw Error('Choose a horse and describe the concern');const id=request.current||crypto.randomUUID();request.current=id;await check(supabase.from('vet_visit_items').upsert({id,horse_id:horseId,complaint:text.trim(),complaint_date:date,priority,preferred_vet:vet||null,case_status:'waiting',is_done:false},{onConflict:'id',ignoreDuplicates:true}));if(file){const path=horseId+'/'+id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'-');await upload('vet-case-documents',path,file);await check(supabase.from('vet_case_documents').insert({case_id:id,horse_id:horseId,category:'Concern attachment',filename:file.name,object_path:path}))}setDetail(id);return}
+if(modal==='visit'){await check(supabase.rpc('vet_create_visit',{p_case_ids:selected,p_date:date,p_vet:vet,p_id:request.current}));setVisitView(request.current);setTab('Vet visits');setSelected([]);return}
+if(modal==='exam'&&currentCase){await check(supabase.rpc('vet_record_exam',{p_case:currentCase.id,p_visit:currentCase.visit_id,p_findings:findings.trim(),p_treatment:treatment.trim(),p_procedures:procedures,p_status:resultStatus,p_followup:followup||null,p_event:request.current}));const next=examQueue[examQueue.indexOf(currentCase.id)+1];if(next){const c=getCase(next);if(c){startExam(c,examQueue);return}}setModal('');return}
+if(modal==='plan'&&currentCase){await check(supabase.rpc('vet_create_treatment',{p_id:request.current,p_case:caseId,p_medicine:medicine||null,p_instructions:text.trim(),p_vet:vet,p_start:date,p_end:end,p_frequency:Number(frequency)}));return}
+if(modal==='complete'){await check(supabase.rpc('vet_complete_treatment',{p_task:taskId,p_batch:batch||null,p_quantity:currentPlan?.medicine_id?Number(quantity):null}));return}
+if(modal==='sample'){if(!horseId)throw Error('Choose horse');await check(supabase.from('horse_lab_results').upsert({id:request.current,horse_id:horseId,vet_case_id:caseId||null,test_type:kind,sample_taken_on:date,result_status:'waiting',notes:text||null},{onConflict:'id',ignoreDuplicates:true}));if(caseId)await check(supabase.from('vet_visit_items').update({case_status:'lab',is_done:false,action_required:true}).eq('id',caseId));return}
+if(modal==='lab'){const l=labs.find(x=>x.id===labId);if(!l||!file)throw Error('Select result PDF');if(!file.name.toLowerCase().endsWith('.pdf'))throw Error('PDF required');const path=l.horse_id+'/'+l.id+'/'+kind+'-'+request.current+'.pdf';await upload('horse-lab-results',path,file);const url=supabase.storage.from('horse-lab-results').getPublicUrl(path).data.publicUrl;await check(supabase.from('horse_lab_results').update(kind==='partial'?{partial_file_url:url,partial_result_on:date,result_status:'partial',summary:text||l.summary}:{final_file_url:url,final_result_on:date,result_status:'completed',summary:text||l.summary}).eq('id',l.id));return}
+if(modal==='document'&&currentCase){if(!file)throw Error('Choose a document');const path=currentCase.horse_id+'/'+caseId+'/'+request.current+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'-');await upload('vet-case-documents',path,file);await check(supabase.from('vet_case_documents').insert({case_id:caseId,horse_id:currentCase.horse_id,category:kind,filename:file.name,object_path:path}));return}
+if(modal==='restriction'){await check(supabase.rpc('vet_publish_restriction',{p_case:caseId,p_activity:kind,p_start:date,p_end:end}));return}
+if(modal==='invoice'){const inv=invoices.find(i=>i.visit_id===invoiceId);if(!inv)throw Error('Record performed procedures first');let path=inv.invoice_file_path;if(file){path=invoiceId+'/'+request.current+'.pdf';await upload('vet-invoices',path,file)}await check(supabase.from('optimus_vet_invoice_checks').update({invoice_file_path:path,invoice_file_name:file?.name||inv.invoice_file_name,expected_items:invoiceItems,review_notes:text,review_status:invoiceStatus}).eq('id',inv.id));return}
+throw Error('Invalid operation')
+},modal!=='exam')}
+function openInvoice(id:string){const inv=invoices.find(i=>i.visit_id===id);if(!inv){setError('Record the examinations and procedures first.');return}init('invoice');setInvoiceId(id);setInvoiceItems(inv.expected_items||[]);setInvoiceStatus(inv.review_status);setText(inv.review_notes||'')}
+function finishVisit(v:Visit){const unexamined=cases.filter(c=>c.visit_id===v.id&&status(c)==='scheduled');if(unexamined.length){setError('Record or reschedule all remaining cases first.');return}void run(()=>check(supabase.from('vet_visits').update({status:'done'}).eq('id',v.id)))}
+function openFile(bucket:string,url:string|null){if(url)void openMedicalFile(bucket,url).catch(e=>setError(message(e)))}
+const horseSelect=<><input placeholder="Search name or number" value={horseSearch} onChange={e=>setHorseSearch(e.target.value)}/><label>Horse<select value={horseId} onChange={e=>setHorseId(e.target.value)}><option value="">Select horse</option>{live.filter(h=>h.id===horseId||[horseName(h),h.name,h.horse_number].join(' ').toLowerCase().includes(horseSearch.toLowerCase())).map(h=><option key={h.id} value={h.id}>{horseName(h)} · {location(h)}</option>)}</select></label></>
+const vetSelect=<label>Veterinarian<select value={vet} onChange={e=>setVet(e.target.value)}><option value="">Not assigned</option>{Array.from(new Set(['Eveline','Wim',vet].filter(Boolean))).map(v=><option key={v}>{v}</option>)}</select></label>
+const dateField=<label>Date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+const noteField=<label>Notes<textarea value={text} onChange={e=>setText(e.target.value)}/></label>
+const fileField=<label>Attachment<input type="file" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
+const caseActions=(c:Case)=><div className="vm-actions"><button onClick={()=>startExam(c)}>Record examination</button><button onClick={()=>init('plan',c)}>+ Treatment plan</button><button onClick={()=>init('sample',c)}>+ Lab sample</button><button onClick={()=>init('document',c)}>+ Document</button><button onClick={()=>init('restriction',c)}>Planning restriction</button><button onClick={()=>{setHistoryHorse(c.horse_id);navigate('Medical history')}}>Horse history</button></div>
+const casesTable=(rows:Case[],selectable=false)=><div className="vm-scroll"><table><thead><tr>{selectable&&<th><input type="checkbox" aria-label="Select all visible cases" checked={rows.length>0&&rows.every(c=>selected.includes(c.id))} onChange={e=>setSelected(e.target.checked?rows.filter(c=>status(c)!=='resolved'&&status(c)!=='scheduled').map(c=>c.id):[])}/></th>}<th>Horse / number</th><th>Location</th><th>Concern</th><th>Reported</th><th>Veterinarian</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead><tbody>{rows.map(c=><tr key={c.id}>{selectable&&<td><input type="checkbox" checked={selected.includes(c.id)} disabled={['scheduled','resolved'].includes(status(c))} onChange={e=>setSelected(e.target.checked?[...selected,c.id]:selected.filter(x=>x!==c.id))}/></td>}<td><button className="vm-link" onClick={()=>setDetail(c.id)}>{horseName(getHorse(c.horse_id))}</button><small>{getHorse(c.horse_id)?.horse_number}</small></td><td>{location(getHorse(c.horse_id))}</td><td className="vm-wrap">{c.priority==='urgent'&&<span className="vm-pill vm-urgent">Urgent</span>} {c.complaint}</td><td>{fmt(c.complaint_date)}</td><td>{c.preferred_vet||'—'}</td><td><span className={statusClass(status(c))}>{labels[status(c)]||status(c)}</span></td><td>{fmt(c.followup_on)}</td><td><button onClick={()=>setDetail(c.id)} aria-label="Case details">⋯</button> <button onClick={()=>startExam(c)}>Examine</button></td></tr>)}</tbody></table>{!rows.length&&<p className="vm-empty">No matching cases.</p>}</div>
+return <div className="vm"><header className="vm-head"><div><small>OPTIMUS · HEALTH MANAGEMENT</small><h2>Veterinary</h2><p>Examinations, treatments and medical records.</p></div><div className="vm-actions"><button onClick={()=>void load()}>↻ Refresh</button><button className="vm-primary" onClick={()=>init('concern')}>+ Add concern</button></div></header>
+<nav className="vm-tabs">{tabs.map(t=><button key={t} className={tab===t?'active':''} onClick={()=>navigate(t)}>{t}</button>)}</nav>
+{error&&<div className="vm-error" role="alert">{error}</div>}{notice&&<div className="vm-notice">{notice}</div>}{loading&&<small>Loading medical records…</small>}
+{tab==='Worklist'&&<><div className="vm-kpis">{[{title:'Waiting for vet',n:openCases.filter(c=>status(c)==='waiting').length,s:'waiting',i:'☷'},{title:'Urgent',n:openCases.filter(c=>c.priority==='urgent').length,s:'urgent',i:'⚠'},{title:'Scheduled',n:openCases.filter(c=>status(c)==='scheduled').length,s:'scheduled',i:'▦'},{title:'Under treatment',n:openCases.filter(c=>status(c)==='treatment').length,s:'treatment',i:'✚'},{title:'Awaiting lab results',n:waitingLabs.length,s:'lab',i:'◉'},{title:'Treatments due',n:dueTasks.length,s:'tasks',i:'✓'}].map(k=><button key={k.s} className={'vm-kpi '+(filter===k.s?'active':'')} onClick={()=>k.s==='tasks'?navigate('Treatments'):k.s==='lab'?navigate('Laboratory'):setFilter(k.s)}><span className={'vm-kpi-icon vm-'+k.s}>{k.i}</span><div><strong>{k.n}</strong><small>{k.title}</small></div></button>)}</div><div className="vm-section-head"><h3>Vet worklist</h3><span>{filtered.length} cases</span></div><div className="vm-filters"><input placeholder="Search horse, number or concern…" value={query} onChange={e=>{setQuery(e.target.value);setSelected([])}}/><select value={filter} onChange={e=>{setFilter(e.target.value);setSelected([])}}>{['open','all','urgent',...Object.keys(labels)].map(s=><option key={s} value={s}>{labels[s]||s}</option>)}</select><select value={site} onChange={e=>{setSite(e.target.value);setSelected([])}}><option>All</option>{Array.from(new Set(live.map(location))).sort().map(l=><option key={l}>{l}</option>)}</select><select value={vetFilter} onChange={e=>{setVetFilter(e.target.value);setSelected([])}}>{['All','Eveline','Wim','Unassigned'].map(v=><option key={v}>{v}</option>)}</select></div><div className="vm-bulk"><b>{selected.length} selected</b><button className="vm-primary" disabled={!selected.length} onClick={()=>init('visit')}>Schedule visit</button><button onClick={()=>window.print()}>Print worklist</button><button onClick={()=>navigate('Vet visits')}>Open visits</button></div>{casesTable(filtered,true)}</>}
+{tab==='Vet visits'&&<>{legacy?<VetVisitsTab onBack={()=>{setLegacy(false);void load()}}/>:<><div className="vm-section-head"><h3>Veterinary visits</h3><button onClick={()=>setLegacy(true)}>Existing visit & invoice register</button></div><div className="vm-visit-grid">{visits.map(v=>{const rows=cases.filter(c=>c.visit_id===v.id);return <button key={v.id} className={'vm-visit-card '+(visitView===v.id?'active':'')} onClick={()=>setVisitView(v.id)}><b>{fmt(v.visit_date)} · {v.veterinarian||v.title||'Veterinarian'}</b><small>{rows.length} cases · {rows.filter(c=>status(c)!=='scheduled').length} reviewed</small><span className={statusClass(v.status)}>{v.status}</span></button>})}</div>{visits.filter(v=>v.id===visitView).map(v=>{const rows=cases.filter(c=>c.visit_id===v.id),remaining=rows.filter(c=>status(c)==='scheduled');return <section className="vm-panel" key={v.id}><div className="vm-section-head"><h3>{fmt(v.visit_date)} · {v.veterinarian||v.title}</h3><div className="vm-actions"><button className="vm-primary" disabled={!remaining.length} onClick={()=>startExam(remaining[0],remaining.map(c=>c.id))}>Start examinations ({remaining.length})</button><button onClick={()=>openInvoice(v.id)}>Invoice checklist</button>{v.status==='planned'&&<button onClick={()=>finishVisit(v)}>Finish visit</button>}</div></div>{casesTable(rows)}</section>})}</>}</>}
+{tab==='Treatments'&&<><div className="vm-section-head"><h3>Daily treatments</h3><span>{dueTasks.length} due or overdue</span></div><div className="vm-filters"><input type="date" value={taskDay} onChange={e=>setTaskDay(e.target.value)}/><select value={taskFilter} onChange={e=>setTaskFilter(e.target.value)}>{['Due and overdue','Selected day','Completed'].map(x=><option key={x}>{x}</option>)}</select><input placeholder="Search horse" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="vm-scroll"><table><thead><tr><th>Horse</th><th>Location</th><th>Due / slot</th><th>Instructions</th><th>Prescribed by</th><th>Status</th><th>Action</th></tr></thead><tbody>{currentTasks.filter(t=>{const p=getPlan(t.plan_id);return p&&matches(getHorse(p.horse_id))&&(taskFilter==='Completed'?!!t.completed_at:taskFilter==='Selected day'?t.day===taskDay:!t.completed_at&&t.day<=taskDay)}).map(t=>{const p=getPlan(t.plan_id)!;return <tr key={t.id}><td><button className="vm-link" onClick={()=>setDetail(p.case_id)}>{horseName(getHorse(p.horse_id))}</button></td><td>{location(getHorse(p.horse_id))}</td><td>{fmt(t.day)} · {t.slot}/{p.frequency}</td><td className="vm-wrap">{medicines.find(m=>m.id===p.medicine_id)?.name} {p.instructions}</td><td>{p.authorized_by}</td><td><span className={statusClass(t.completed_at?'resolved':t.day<today()?'urgent':'waiting')}>{t.completed_at?'Done':t.day<today()?'Overdue':'Pending'}</span></td><td>{!t.completed_at&&<button disabled={t.day>today()} onClick={()=>{init('complete');setTaskId(t.id)}}>Record completed</button>}</td></tr>})}</tbody></table></div><h3>Treatment plans</h3>{plans.filter(p=>matches(getHorse(p.horse_id))).map(p=><div className="vm-record" key={p.id}><button className="vm-link" onClick={()=>setDetail(p.case_id)}>{horseName(getHorse(p.horse_id))}</button><span>{p.instructions}</span><small>{fmt(p.start_date)} – {fmt(p.end_date)} · {tasks.filter(t=>t.plan_id===p.id&&t.completed_at).length}/{tasks.filter(t=>t.plan_id===p.id).length} done</small>{!p.cancelled_at&&<button onClick={()=>{if(confirm('Stop future treatment tasks? Existing administrations remain recorded.'))void run(()=>check(supabase.from('vet_treatment_plans').update({cancelled_at:new Date().toISOString()}).eq('id',p.id)))}}>Stop plan</button>}</div>)}</>}
+{tab==='Medicine stock'&&<><div className="vm-actions"><button className={stockMode==='Stock'?'active':''} onClick={()=>setStockMode('Stock')}>Stock & movements</button><button className={stockMode==='Register'?'active':''} onClick={()=>setStockMode('Register')}>Full medicine register</button></div>{stockMode==='Stock'?<StockTab/>:<MedicinesTab/>}</>}
+{tab==='Laboratory'&&<>{legacy?<LabResultsTab onBack={()=>{setLegacy(false);void load()}}/>:<><div className="vm-section-head"><h3>Laboratory · {waitingLabs.length} awaiting results</h3><div className="vm-actions"><button onClick={()=>setLegacy(true)}>Full laboratory register</button><button className="vm-primary" onClick={()=>init('sample')}>+ New sample</button></div></div><div className="vm-filters"><input placeholder="Search horse or test" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="vm-scroll"><table><thead><tr><th>Horse</th><th>Test</th><th>Sample taken</th><th>Status</th><th>Result</th><th>Actions</th></tr></thead><tbody>{labs.filter(l=>matches(getHorse(l.horse_id),l.test_type)).sort((a,b)=>Number(a.result_status==='completed')-Number(b.result_status==='completed')||b.sample_taken_on.localeCompare(a.sample_taken_on)).map(l=><tr key={l.id}><td><b>{horseName(getHorse(l.horse_id))}</b></td><td>{l.test_type}</td><td>{fmt(l.sample_taken_on)}</td><td><span className={statusClass(l.result_status==='completed'?'resolved':'lab')}>{l.result_status==='completed'?'Completed':l.result_status==='partial'?'Partial':'Awaiting results'}</span></td><td>{l.partial_file_url&&<button onClick={()=>openFile('horse-lab-results',l.partial_file_url)}>Partial PDF</button>} {(l.final_file_url||l.result_file_url)&&<button onClick={()=>openFile('horse-lab-results',l.final_file_url||l.result_file_url)}>Result PDF</button>}<small>{l.summary}</small></td><td><button onClick={()=>{init('lab');setLabId(l.id);setKind('final');setText(l.summary||'')}}>Upload result</button> {l.vet_case_id&&<button onClick={()=>setDetail(l.vet_case_id||'')}>Case</button>}</td></tr>)}</tbody></table></div></>}</>}
+{tab==='X-rays & reports'&&<XraysTab onBack={()=>navigate('Worklist')}/>}
+{tab==='Vaccinations'&&<VaccinationsTab initialHorseId={initialRequest?.menu==='Vaccinations'?initialRequest.horseId:undefined} initialType={initialRequest?.vaccineType||'flu_tetanus'} onBack={()=>navigate('Worklist')}/>}
+{tab==='Deworming'&&<DewormingTab initialHorseId={initialRequest?.menu==='Deworming'?initialRequest.horseId:undefined} onBack={()=>navigate('Worklist')}/>}
+{tab==='Medical history'&&<><div className="vm-section-head"><h3>Horse medical history</h3></div><div className="vm-filters"><input placeholder="Search all horses, including sold horses" value={query} onChange={e=>setQuery(e.target.value)}/><select value={historyHorse} onChange={e=>setHistoryHorse(e.target.value)}><option value="">Select horse</option>{horses.filter(h=>h.id===historyHorse||matches(h)).map(h=><option key={h.id} value={h.id}>{horseName(h)} {h.horse_number||''}{!active(h)?' (inactive)':''}</option>)}</select></div>{historyHorse&&<><h3>{horseName(getHorse(historyHorse))}</h3><h4>Medical cases</h4>{casesTable(cases.filter(c=>c.horse_id===historyHorse))}<h4>Laboratory</h4>{labs.filter(l=>l.horse_id===historyHorse).map(l=><div className="vm-record" key={l.id}>{fmt(l.sample_taken_on)} · {l.test_type} · {l.result_status} {(l.final_file_url||l.result_file_url)&&<button onClick={()=>openFile('horse-lab-results',l.final_file_url||l.result_file_url)}>Result</button>}{l.partial_file_url&&<button onClick={()=>openFile('horse-lab-results',l.partial_file_url)}>Partial</button>}</div>)}<h4>X-rays & reports</h4>{xrays.filter(x=>x.horse_id===historyHorse).map(x=><div className="vm-record" key={x.id}>{fmt(x.taken_on)} · {x.note}{x.xray_url&&<button onClick={()=>openFile('horse-xrays',x.xray_url)}>X-ray</button>}{x.report_url&&<button onClick={()=>openFile('horse-xrays',x.report_url)}>Report</button>}</div>)}{docs.filter(d=>d.horse_id===historyHorse).map(d=><div className="vm-record" key={d.id}>{fmt(d.created_at)} · {d.category} <button onClick={()=>openFile('vet-case-documents',d.object_path)}>{d.filename}</button></div>)}<h4>Medication administered</h4>{usage.filter(u=>u.horse_ids?.includes(historyHorse)).map(u=><div className="vm-record" key={u.id}>{fmt(u.usage_date)} · {medicines.find(m=>m.id===u.medicine_id)?.name||'Medicine'} · {u.quantity} stock units · {u.notes}</div>)}<h4>Vaccinations & deworming</h4>{[...vaccines,...deworm].filter(v=>v.horse_id===historyHorse).map(v=><div className="vm-record" key={v.id}>{fmt(v.administered_on)} · {v.product_name||v.vaccine_type||'Deworming'} · next {fmt(v.next_due_on)}</div>)}</>}</>}
+{detailCase&&<aside className="vm-detail"><header><div><small>MEDICAL CASE</small><h2>{horseName(getHorse(detailCase.horse_id))}</h2><small>{location(getHorse(detailCase.horse_id))} · {fmt(detailCase.complaint_date)}</small></div><button onClick={()=>setDetail('')}>×</button></header><span className={statusClass(status(detailCase))}>{labels[status(detailCase)]}</span><h3>{detailCase.complaint}</h3><p>{detailCase.vet_comment||'No findings recorded yet.'}</p><p>{detailCase.required_treatment}</p><small>Follow-up: {fmt(detailCase.followup_on)}</small>{live.some(h=>h.id===detailCase.horse_id)&&caseActions(detailCase)}<h3>Treatments</h3>{plans.filter(p=>p.case_id===detailCase.id).map(p=><div className="vm-record" key={p.id}>{p.instructions} · {fmt(p.start_date)} – {fmt(p.end_date)}</div>)}<h3>Laboratory</h3>{labs.filter(l=>l.vet_case_id===detailCase.id).map(l=><div className="vm-record" key={l.id}>{l.test_type} · {l.result_status}<button onClick={()=>{init('lab');setLabId(l.id);setKind('final')}}>Upload result</button>{l.final_file_url&&<button onClick={()=>openFile('horse-lab-results',l.final_file_url)}>Result</button>}</div>)}<h3>Documents</h3>{docs.filter(d=>d.case_id===detailCase.id).map(d=><div className="vm-record" key={d.id}><button onClick={()=>openFile('vet-case-documents',d.object_path)}>{d.filename}</button><small>{d.category} · {fmt(d.created_at)}</small></div>)}<h3>Case timeline</h3><div className="vm-event"><small>{fmt(detailCase.complaint_date)} · Reported</small><p>{detailCase.complaint}</p></div>{events.filter(e=>e.case_id===detailCase.id).map(e=><div className="vm-event" key={e.id}><small>{fmt(e.created_at)} · {e.event_type.replaceAll('_',' ')}</small><p>{e.details}</p></div>)}</aside>}
+{modal&&<div className="vm-overlay"><section className="vm-dialog" role="dialog" aria-modal="true"><div className="vm-section-head"><h3>{{concern:'Add concern',visit:'Schedule veterinary visit',exam:'Record examination',plan:'Prescribed treatment',complete:'Record completed treatment',sample:'Register lab sample',document:'Add medical document',restriction:'Publish planning restriction',invoice:'Invoice checklist',lab:'Upload lab result'}[modal]}</h3><button disabled={busy} onClick={()=>setModal('')}>×</button></div>{error&&<div className="vm-error">{error}</div>}{currentCase&&<p><b>{horseName(getHorse(currentCase.horse_id))}</b> · {currentCase.complaint}</p>}
+{modal==='concern'&&<>{horseSelect}{dateField}{vetSelect}<label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label><label>Concern<textarea value={text} onChange={e=>setText(e.target.value)}/></label>{fileField}<small>Urgent problems should be communicated to the veterinarian directly.</small></>}
+{modal==='visit'&&<><p>{selected.length} cases in one visit</p>{vetSelect}{dateField}{selected.map(id=><small key={id}>{horseName(getHorse(getCase(id)?.horse_id||''))} · {getCase(id)?.complaint}</small>)}</>}
+{modal==='exam'&&<><small>{Math.max(1,examQueue.indexOf(caseId)+1)} / {Math.max(1,examQueue.length)} cases</small><label>Veterinarian findings<textarea value={findings} onChange={e=>setFindings(e.target.value)}/></label><label>Treatment / prescribed instructions<textarea value={treatment} onChange={e=>setTreatment(e.target.value)}/></label><label>Performed procedures (one per line, for invoice)<textarea value={procedures} onChange={e=>setProcedures(e.target.value)}/></label><label>Follow-up date<input type="date" value={followup} onChange={e=>setFollowup(e.target.value)}/></label><label>Status<select value={resultStatus} onChange={e=>setResultStatus(e.target.value)}>{['waiting','treatment','lab','followup','resolved'].map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label><small>Prescriptions do not deduct stock. Create a treatment plan to schedule administrations.</small></>}
+{modal==='plan'&&<>{vetSelect}<label>Medicine (optional for non-medication care)<select value={medicine} onChange={e=>setMedicine(e.target.value)}><option value="">Non-medication care</option>{medicines.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label><label>Exact veterinarian instructions, dose and route<textarea value={text} onChange={e=>setText(e.target.value)}/></label><label>Start date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>End date<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label><label>Administrations per day<input type="number" min="1" max="6" value={frequency} onChange={e=>setFrequency(e.target.value)}/></label></>}
+{modal==='complete'&&<><p>{horseName(getHorse(currentPlan?.horse_id||''))} · {currentPlan?.instructions}</p>{currentPlan?.medicine_id&&<><label>Actual batch used<select value={batch} onChange={e=>setBatch(e.target.value)}><option value="">Choose batch</option>{batches.filter(b=>b.medicine_id===currentPlan.medicine_id&&(!b.expiry_date||b.expiry_date>=today())).map(b=><option key={b.id} value={b.id}>{b.medicine_name} · {b.lot_number||'No lot'} · {b.remaining_quantity} units</option>)}</select></label><label>Actual stock units used<input type="number" min="1" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label><small>Enter stock units, not an inferred dose. This deducts the actual used stock.</small></>}</>}
+{modal==='sample'&&<>{!currentCase&&horseSelect}{dateField}<label>Test type<select value={kind} onChange={e=>setKind(e.target.value)}>{['blood','foal_blood','fecal','other'].map(s=><option key={s}>{s}</option>)}</select></label>{noteField}</>}
+{modal==='lab'&&<>{dateField}<label>Result type<select value={kind} onChange={e=>setKind(e.target.value)}><option value="partial">Partial result</option><option value="final">Final result</option></select></label>{fileField}{noteField}</>}
+{modal==='document'&&<><label>Category<select value={kind} onChange={e=>setKind(e.target.value)}>{['Report','X-ray','Photo','Video','Other'].map(s=><option key={s}>{s}</option>)}</select></label>{fileField}</>}
+{modal==='restriction'&&<><label>Restriction<select value={kind} onChange={e=>setKind(e.target.value)}>{['No Riding','No Walker','No Paddock'].map(s=><option key={s}>{s}</option>)}</select></label>{dateField}<label>Until (inclusive)<input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label><small>Publishes the restriction to Stable Board. Existing conflicting activities must be reviewed first.</small></>}
+{modal==='invoice'&&<>{invoiceItems.map((i,n)=><label className="vm-check" key={n}><input type="checkbox" checked={i.checked} onChange={e=>setInvoiceItems(prev=>prev.map((x,j)=>j===n?{...x,checked:e.target.checked}:x))}/>{i.label}</label>)}{fileField}{noteField}<label>Review status<select value={invoiceStatus} onChange={e=>setInvoiceStatus(e.target.value)}>{['awaiting_invoice','to_review','matched','discrepancy'].map(s=><option key={s}>{s}</option>)}</select></label>{invoices.find(i=>i.visit_id===invoiceId)?.invoice_file_path&&<button onClick={()=>openFile('vet-invoices',invoices.find(i=>i.visit_id===invoiceId)?.invoice_file_path||null)}>View invoice</button>}</>}
+<footer><button disabled={busy} onClick={()=>setModal('')}>Cancel</button><button className="vm-primary" disabled={busy} onClick={save}>{busy?'Saving…':modal==='exam'&&examQueue.indexOf(caseId)<examQueue.length-1?'Save & next horse':'Save'}</button></footer></section></div>}
+</div>
 }

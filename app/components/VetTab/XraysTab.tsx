@@ -6,7 +6,7 @@ import { openMedicalFile } from './secureMedicalFile'
 import { useLocale } from '../LanguageProvider'
 import styles from './XraysTab.module.css'
 
-type XrayType = 'general' | '2yo' | '6yo'
+type XrayType = 'general' | '2yo' | '6yo' | 'mri' | 'ultrasound' | 'ct' | 'other'
 
 type Horse = {
   id: string
@@ -226,7 +226,7 @@ export default function XraysTab({ onBack }: Props) {
     }
 
     if (!takenOn) {
-      alert('Choose an X-ray date.')
+      alert('Choose an Examination date.')
       return
     }
 
@@ -345,6 +345,10 @@ export default function XraysTab({ onBack }: Props) {
   }
 
   const formatXrayType = (type: XrayType | null) => {
+    if (type === 'mri') return 'MRI'
+    if (type === 'ultrasound') return 'Ultrasound'
+    if (type === 'ct') return 'CT'
+    if (type === 'other') return 'Other imaging'
     if (type === '2yo') return '2Y X-ray'
     if (type === '6yo') return '6Y X-ray'
     return 'General X-ray'
@@ -496,7 +500,7 @@ export default function XraysTab({ onBack }: Props) {
                       <div className={styles.xrayLinks}>
                         {record.xray_url && (
                           <a href="#" onClick={e=>{e.preventDefault();void openMedicalFile('horse-xrays',record.xray_url!).catch(err=>alert(String(err)))}} target="_blank" rel="noreferrer">
-                            Open x-ray
+                            Open images
                           </a>
                         )}
 
@@ -515,14 +519,14 @@ export default function XraysTab({ onBack }: Props) {
                 <div className={styles.xrayCardHead}>
                   <div>
                     <span className={styles.xrayKicker}>New record</span>
-                    <h3>Add an X-ray or report</h3>
+                    <h3>Add imaging or report</h3>
                     <p className={styles.formIntro}>Enter the scan details, then attach the files or links if you have them.</p>
                   </div>
                 </div>
 
                 <div className={styles.xrayFormGrid}>
                   <label>
-                    X-ray type
+                    Imaging type
                     <select
                       value={xrayType}
                       onChange={(e) => setXrayType(e.target.value as XrayType)}
@@ -530,6 +534,10 @@ export default function XraysTab({ onBack }: Props) {
                       <option value="general">General X-ray</option>
                       <option value="2yo">2Y X-ray</option>
                       <option value="6yo">6Y X-ray</option>
+                      <option value="mri">MRI</option>
+                      <option value="ultrasound">Ultrasound</option>
+                      <option value="ct">CT</option>
+                      <option value="other">Other imaging</option>
                     </select>
                   </label>
 
@@ -552,7 +560,7 @@ export default function XraysTab({ onBack }: Props) {
                   </label>
 
                   <div className={styles.uploadGroup}>
-                    <div className={styles.uploadTitle}><strong>X-ray images</strong><span>Optional</span></div>
+                    <div className={styles.uploadTitle}><strong>Medical images</strong><span>Optional</span></div>
                     <label className={styles.uploadControl}>
                       <span>{xrayFile ? xrayFile.name : 'Choose an image or PDF'}</span>
                       <input id="xray-file" type="file" accept="image/*,.pdf" onChange={(e) => setXrayFile(e.target.files?.[0] || null)} />
@@ -590,7 +598,7 @@ export default function XraysTab({ onBack }: Props) {
                   onClick={saveRecord}
                   disabled={saving}
                 >
-                  {saving ? 'Saving...' : 'Save X-ray record'}
+                  {saving ? 'Saving...' : 'Save imaging record'}
                 </button>
               </section>
             </>

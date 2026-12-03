@@ -34,7 +34,8 @@ type Person={id:string;name:string;role:string}
 type Item={id:string;horse_id:string;day:string;activity:string;person_id:string|null;published:boolean;state:string;started_at:string|null;finished_at:string|null;sort_order:number;remark:string}
 type Drag={horse?:string;item?:Item;template?:{activity:string;person:string|null};queue?:boolean;horseRow?:boolean}
 type Target={day:string;horse?:string;activity?:string;person?:string|null;queueId?:string;horseRowId?:string}
-function horseDisplayName(h:Horse){const registered=h.registered_name?.trim();if(registered)return registered;const legacy=(h.name||'').replace(/^\d+\s*/, '').trim();if(legacy&&legacy!==h.name)return legacy;if(/^\d+$/.test((h.name||'').trim()))return 'Name to confirm';return h.name||'Unnamed horse'}
+function shortBoardName(n:string){return n.replace(/\s+(?:OPTIMUS|OPTIMA)(?:\s+Z)?\s*$/i,'').trim()||n}
+function horseDisplayName(h:Horse){const registered=h.registered_name?.trim();if(registered)return shortBoardName(registered);const legacy=(h.name||'').replace(/^\d+\s*/, '').trim();if(legacy&&legacy!==h.name)return shortBoardName(legacy);if(/^\d+$/.test((h.name||'').trim()))return 'Name to confirm';return shortBoardName(h.name||'Unnamed horse')}
 function today(){const now=new Date();const y=now.getUTCFullYear();const lastSunday=(month:number)=>{const d=new Date(Date.UTC(y,month+1,0,1));d.setUTCDate(d.getUTCDate()-d.getUTCDay());return d.getTime()};const summer=now.getTime()>=lastSunday(2)&&now.getTime()<lastSunday(9);return new Date(now.getTime()+(summer?2:1)*3600000).toISOString().slice(0,10)}
 function offset(d:string,n:number){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
 function monday(d:string){return offset(d,-((new Date(d+'T12:00:00Z').getUTCDay()+6)%7))}
@@ -108,7 +109,7 @@ export default function StableBoard({kiosk=false}:{kiosk?:boolean}){
  function openItem(i:Item){if(isRestriction(i.activity)){if(canEdit&&(!kiosk||!i.published))setEditing(i);else openRemark(i);return}if(i.id.startsWith('pending-'))return;if(kiosk&&unlock&&i.published){openRemark(i);return}if(canEdit&&i.state==='planned'){setEditing(i);return}if(i.published&&i.day===today()&&i.state!=='done')void mutate(()=>supabase.rpc('stable_board_progress',{p_id:i.id}))}
  function copyWeek(){if(!canEdit||!draft)return;const rows=items.filter(i=>i.published&&i.day>=offset(week,-7)&&i.day<week&&names.has(i.horse_id)).map(i=>({horse_id:i.horse_id,day:offset(i.day,7),activity:i.activity,person_id:i.person_id,sort_order:i.sort_order,published:false}));if(rows.length)void mutate(()=>supabase.from('stable_board_items').upsert(rows,{onConflict:'horse_id,day,activity,published',ignoreDuplicates:true}));else setError('No previous published week to copy')}
  const allPlanningRows=horses.filter(h=>h.show_in_rider_planning===true||visible.some(i=>i.horse_id===h.id&&days.includes(i.day))).sort((a,b)=>(a.planning_sort_order||Number.MAX_SAFE_INTEGER)-(b.planning_sort_order||Number.MAX_SAFE_INTEGER)||horseDisplayName(a).localeCompare(horseDisplayName(b)))
- const rows=allPlanningRows.filter(h=>(horseDisplayName(h)+' '+(h.name||'')+' '+(h.horse_number||'')).toLowerCase().includes(search.toLowerCase()))
+ const rows=allPlanningRows.filter(h=>(horseDisplayName(h)+' '+(h.registered_name||'')+' '+(h.name||'')+' '+(h.horse_number||'')).toLowerCase().includes(search.toLowerCase()))
  const templatePeople=[...boardPeople,{id:'',name:'Unassigned',role:''}]
  const displayedPeople=focusPerson===null?templatePeople:templatePeople.filter(p=>p.id===focusPerson)
  const dailyActivities=showEmpty?activities:activities.filter(a=>workItems.some(i=>i.activity===a))

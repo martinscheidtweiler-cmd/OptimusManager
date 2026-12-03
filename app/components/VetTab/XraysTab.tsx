@@ -451,7 +451,7 @@ export default function XraysTab({ onBack }: Props) {
 
                 <div className={styles.xrayRecordList}>
                   {selectedRecords.length === 0 && (
-                    <div className={styles.xrayEmpty}>No x-rays saved yet.</div>
+                    <div className={styles.xrayEmpty}>No diagnostic imaging records yet.</div>
                   )}
 
                   {selectedRecords.map((record) => (

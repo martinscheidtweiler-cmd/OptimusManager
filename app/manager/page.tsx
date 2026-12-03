@@ -104,7 +104,6 @@ export default function ManagerModules(){
  }
 
  async function signOut(){await supabase.auth.signOut();window.location.replace('/manager')}
- const activeLabel=modules.find(m=>m.key===active)?.label||active
  const mobileMoreActive=!(['Today','Horses','Vet'] as Module[]).includes(active)
  const mobilePrimary=modules.filter(m=>['Today','Horses','Vet'].includes(m.key))
  const mobileSecondary=modules.filter(m=>['Place','Earth','Farrier','Stock','Staff','Planning'].includes(m.key))
@@ -130,11 +129,11 @@ export default function ManagerModules(){
      <div className="td-brandline"><Image src="/optimus-logo-white.png" alt="Optimus" width={220} height={112} className="td-brandmark" priority/></div>
      <nav className="td-nav" aria-label="Optimus modules">
        {modules.map(m=><button type="button" key={m.key} className={active===m.key?'active':''} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span>{m.label}</button>)}
+       <button type="button" className="td-side-move" onClick={()=>setMove({})}><span>↔</span>Move horses</button>
      </nav>
-     <div className="td-sidefoot"><strong>{name}</strong><small>Beheerder</small><button className="td-logout" type="button" onClick={()=>void signOut()}>Uitloggen</button></div>
+     <div className="td-sidefoot"><div className="td-language-slot" data-language-slot/><div className="td-side-profile"><div className="td-avatar">{name.slice(0,2).toUpperCase()}</div><div><strong>{name}</strong><small>Beheerder</small></div></div><button className="td-logout" type="button" onClick={()=>void signOut()}>Uitloggen</button></div>
    </aside>
    <div className="td-shell">
-     <header className="td-topbar"><div className="td-topbar-title"><span className="td-topbar-eyebrow">STAL OPTIMUS / BEHEER</span><strong>{activeLabel}</strong></div><div className="td-user"><div className="td-language-slot" data-language-slot></div><button type="button" className="td-quick-action" onClick={()=>setMove({})}>Move horses</button><span>{name}</span><div className="td-avatar td-desktop-avatar">{name.slice(0,2).toUpperCase()}</div><button className="td-avatar td-mobile-avatar" type="button" aria-label="Open menu" onClick={()=>setMobileMoreOpen(true)}>{name.slice(0,2).toUpperCase()}</button></div></header>
      <nav className="td-mobile-nav" aria-label="Mobiele navigatie">
        {mobilePrimary.map(m=><button key={m.key} type="button" className={active===m.key?'active':''} aria-current={active===m.key?'page':undefined} onClick={()=>selectTab(m.key)}><span>{m.symbol}</span><small>{m.label}</small></button>)}
        <button type="button" className={mobileMoreActive||mobileMoreOpen?'active':''} aria-expanded={mobileMoreOpen} aria-haspopup="dialog" onClick={()=>setMobileMoreOpen(true)}><span>•••</span><small>Meer</small></button>

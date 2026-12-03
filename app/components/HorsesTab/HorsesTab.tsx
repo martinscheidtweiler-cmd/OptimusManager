@@ -12,6 +12,7 @@ type VaccineType = 'flu_tetanus' | 'rhino'
 
 type Horse = {
   id: string
+  profile_photo_path: string | null
   name: string
   horse_number: string | null
   registered_name: string | null
@@ -116,6 +117,20 @@ export default function HorsesTab({
   const [planningOnly,setPlanningOnly]=useState(false)
   const [locationFilter,setLocationFilter]=useState('All'),[typeFilter,setTypeFilter]=useState('All')
   const [previewId,setPreviewId]=useState(''),[profileTab,setProfileTab]=useState('Overview')
+  const [page,setPage]=useState(0),[pageSize,setPageSize]=useState(25),[photoBusy,setPhotoBusy]=useState(false),[photoUrl,setPhotoUrl]=useState('')
+  const [photoError,setPhotoError]=useState('')
+  useEffect(()=>{setPage(0)},[search,activeFilter,locationFilter,typeFilter,planningOnly,pageSize])
+  async function uploadHorsePhoto(horse:Horse,file:File){
+    if(photoBusy)return
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){setPhotoError('Choose a JPG, PNG or WebP image up to 10 MB.');return}
+    setPhotoBusy(true);setPhotoError('')
+    const path=horse.id+'/'+crypto.randomUUID()+'.'+(file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg')
+    try{const u=await supabase.storage.from('optimus-horse-photos').upload(path,file,{contentType:file.type,upsert:false});if(u.error)throw u.error
+    const r=await supabase.from('horses').update({profile_photo_path:path}).eq('id',horse.id).select('id').single()
+    if(r.error){await supabase.storage.from('optimus-horse-photos').remove([path]);throw r.error}
+    setHorses(prev=>prev.map(h=>h.id===horse.id?{...h,profile_photo_path:path}:h))
+    }catch(e){setPhotoError(typeof e==='object'&&e&&'message'in e?String(e.message):String(e))}finally{setPhotoBusy(false)}
+  }
   const [medical,setMedical]=useState<MedicalData>(emptyMedical),[medicalLoading,setMedicalLoading]=useState(false),[medicalError,setMedicalError]=useState('')
   const [adding,setAdding]=useState(false),[newName,setNewName]=useState(''),[newNumber,setNewNumber]=useState(''),[newType,setNewType]=useState<HorseType|' >'>(' >'),[addBusy,setAddBusy]=useState(false)
   async function loadMedical(id:string){
@@ -158,6 +173,7 @@ export default function HorsesTab({
         .from('horses')
         .select(`
           id,
+          profile_photo_path,
           name,
           horse_number,
           registered_name,
@@ -337,6 +353,13 @@ export default function HorsesTab({
     return horses.find((horse) => horse.id === selectedHorseId) || null
   }, [horses, selectedHorseId])
 
+  const pageCount=Math.max(1,Math.ceil(filteredHorses.length/pageSize))
+  const safePage=Math.min(page,pageCount-1)
+  const visibleHorses=filteredHorses.slice(safePage*pageSize,(safePage+1)*pageSize)
+  const preview=visibleHorses.find(h=>h.id===previewId)||visibleHorses[0]
+  const photoHorse=selectedHorse||preview
+  useEffect(()=>{let current=true;setPhotoUrl('');if(photoHorse?.profile_photo_path){void supabase.storage.from('optimus-horse-photos').createSignedUrl(photoHorse.profile_photo_path,3600).then(r=>{if(current&&!r.error)setPhotoUrl(r.data?.signedUrl||'')})}return()=>{current=false}},[photoHorse?.profile_photo_path])
+  const photoCard=(horse:Horse)=><div className={styles.photoCard}>{photoUrl?<img src={photoUrl} alt={getHorseDisplayName(horse)}/>:<div className={styles.photoEmpty}><HorseIcon kind="horse"/><span>No photo yet</span></div>}<label className={styles.photoUpload}><HorseIcon kind="camera"/>{photoBusy?'Uploading…':'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={e=>{const f=e.target.files?.[0];if(f)void uploadHorsePhoto(horse,f);e.target.value=''}}/></label>{photoError&&<small className={styles.photoError}>{photoError}</small>}</div>
   const togglePlanning=async(horse:Horse)=>{setPlanningSaving(horse.id);setListFeedback('');const value=horse.show_in_rider_planning!==true;try{const {data,error}=await supabase.from('horses').update({show_in_rider_planning:value}).eq('id',horse.id).select('id').single();if(error||!data)throw Error(error?.message||'No permission');setHorses(current=>current.map(h=>h.id===horse.id?{...h,show_in_rider_planning:value}:h));setListFeedback(value?'Added to planning board.':'Removed from planning selection; existing activities are preserved.')}catch(e){setListFeedback(e instanceof Error?e.message:'Could not save planning selection')}finally{setPlanningSaving(null)}}
   const openHorseEdit = (horse: Horse) => setEditingHorse(horse)
 
@@ -581,7 +604,7 @@ export default function HorsesTab({
             ← Back to horses
           </button>
 
-          <div className={styles.profileIdentity}>
+          <div className={styles.profilePhoto}>{photoCard(selectedHorse)}</div><div className={styles.profileIdentity}>
             <span className={styles.profileKicker}>Horse profile</span>
             <h1>{getHorseDisplayName(selectedHorse)}</h1>
             <div className={styles.identitySubline}>
@@ -707,23 +730,22 @@ export default function HorsesTab({
     )
   }
 
-  const preview=filteredHorses.find(h=>h.id===previewId)||filteredHorses[0]
   return (
-    <section className={styles.panel}>
+    <section className={styles.panel+" "+styles.directory}>
       <div className={styles.header}>
         <div>
           <span className={styles.kicker}>Stable horses</span>
           <h2>Horse List</h2>
-          <p>Overview of all horses currently stored in Supabase.</p>
+          <p>Manage your horses, locations and individual care records.</p>
         </div>
 
-        <div className={styles.countGrid}>{[['Visible horses',filteredHorses.length],['Planning horses',horses.filter(h=>h.active!==false&&h.show_in_rider_planning).length],['Mares',horses.filter(h=>h.active!==false&&['Mare','Mare with foal'].includes(h.horse_type||'')).length],['Foals / young horses',horses.filter(h=>h.active!==false&&['Foal','Young horse'].includes(h.horse_type||'')).length]].map(([label,n])=><div className={styles.countBox} key={label}><span>{label}</span><strong>{n}</strong></div>)}</div>
+        <div className={styles.countGrid}>{[['Visible horses',filteredHorses.length],['Planning horses',horses.filter(h=>h.active!==false&&h.show_in_rider_planning).length],['Mares',horses.filter(h=>h.active!==false&&['Mare','Mare with foal'].includes(h.horse_type||'')).length],['Foals / young horses',horses.filter(h=>h.active!==false&&['Foal','Young horse'].includes(h.horse_type||'')).length]].map(([label,n],i)=><div className={styles.countBox} key={label}><div className={styles.metricLabel}><HorseIcon kind={['horse','calendar','mare','young'][i]}/><span>{label}</span></div><strong>{n}</strong></div>)}</div>
       </div>
 
       {listFeedback ? <div className={styles.listFeedback} role="status" aria-live="polite">{listFeedback}</div> : null}
 
       <div className={styles.toolbar}>
-        <div className={styles.searchWrap}>
+        <div className={styles.searchWrap}><HorseIcon kind="search"/>
           <input
             className={styles.search}
             placeholder="Search horse, number or pedigree..."
@@ -732,8 +754,8 @@ export default function HorsesTab({
           />
         </div>
 
-        <div className={styles.filters}><select className={styles.filter} value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="All">All locations</option>{Array.from(new Set(horses.map(h=>h.moved_to_location||h.stable_location||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select><select className={styles.filter} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="All">All types</option>{Array.from(new Set(horses.map(h=>h.horse_type||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select><label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,whiteSpace:"nowrap"}}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
-          <select
+        <div className={styles.filters}><div className={styles.selectIcon}><HorseIcon kind="pin"/><select className={styles.filter} value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="All">All locations</option>{Array.from(new Set(horses.map(h=>h.moved_to_location||h.stable_location||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><div className={styles.selectIcon}><HorseIcon kind="horse"/><select className={styles.filter} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="All">All types</option>{Array.from(new Set(horses.map(h=>h.horse_type||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><label className={styles.planningSwitch}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
+          <div className={styles.selectIcon}><HorseIcon kind="layers"/><select
             className={styles.filter}
             value={activeFilter}
             onChange={(e) =>
@@ -743,7 +765,7 @@ export default function HorsesTab({
             <option value="All">All horses</option>
             <option value="Active">Active only</option>
             <option value="Inactive">Inactive only</option>
-          </select><button className={styles.profileAddButton} onClick={()=>setAdding(true)}>+ Add horse</button>
+          </select></div><button className={styles.profileAddButton} onClick={()=>setAdding(true)}><HorseIcon kind="plus"/> Add horse</button>
         </div>
       </div>
 
@@ -761,13 +783,13 @@ export default function HorsesTab({
           {loading && <div className={styles.emptyState}>Loading horses...</div>}
 
           {!loading &&
-            filteredHorses.map((horse) => (
+            visibleHorses.map((horse) => (
               <div
                 key={horse.id}
-                className={styles.row+(preview?.id===horse.id?' '+styles.selectedRow:'')} onClick={()=>setPreviewId(horse.id)}
+                className={styles.row+(preview?.id===horse.id?' '+styles.selectedRow:'')} onClick={()=>setPreviewId(horse.id)} onDoubleClick={()=>void openHorse(horse)}
               >
                 <div className={styles.nameCell}>
-                  <button type="button" className={styles.nameOpenButton} onClick={() => void openHorse(horse)} aria-label={`Open details for ${getHorseDisplayName(horse)}`}>{getHorseDisplayName(horse)}</button>
+                  <button type="button" className={styles.nameOpenButton} onClick={() => setPreviewId(horse.id)} onKeyDown={e=>{if(e.key==='Enter')void openHorse(horse)}} aria-label={`Preview ${getHorseDisplayName(horse)}; double click to open profile`}>{getHorseDisplayName(horse)}</button>
                   <div className={styles.nameMetadata}><label style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:11,color:"#555",cursor:"pointer"}}><input type="checkbox" style={{accentColor:"#252525"}} checked={horse.show_in_rider_planning===true} disabled={planningSaving!==null||horse.active===false} onChange={()=>void togglePlanning(horse)}/> Planning</label>
                     {horse.horse_number ? <span className={styles.numberBadge}>No. {horse.horse_number}</span> : null}
                   </div>
@@ -782,12 +804,12 @@ export default function HorsesTab({
                   </span>
                 </div>
 
-                <div className={styles.tableMuted}>{getStableLocationLabel(horse)}</div>
+                <div className={styles.locationCell}><HorseIcon kind="pin"/>{getStableLocationLabel(horse)}</div>
 
-                <div className={styles.rowActions}>
+                <div className={styles.rowActions} onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
                   <button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(horse)}>Edit</button>
                   <button type="button" className={styles.rowActionButton} onClick={() => onMoveHorse?.(horse.id)}>Move</button>
-                  {horse.active === false ? <button type="button" className={styles.rowActionButton} onClick={() => void restoreHorse(horse)} disabled={archivingHorseId === horse.id}>{archivingHorseId === horse.id ? 'Restoring…' : 'Restore'}</button> : <button type="button" className={styles.rowRemoveButton} onClick={() => void archiveHorse(horse)} disabled={archivingHorseId === horse.id}>{archivingHorseId === horse.id ? 'Removing…' : 'Remove'}</button>}
+                  <details className={styles.rowMenu}><summary aria-label="More actions">⋯</summary><div><button type="button" onClick={()=>void openHorse(horse)}>Open profile</button><button type="button" disabled={archivingHorseId===horse.id} onClick={()=>void (horse.active===false?restoreHorse(horse):archiveHorse(horse))}>{horse.active===false?'Restore horse':'Remove horse'}</button></div></details>
                 </div>
               </div>
             ))}
@@ -796,14 +818,16 @@ export default function HorsesTab({
             <div className={styles.emptyState}>No horses found.</div>
           )}
         </div>
+        <div className={styles.pagination}><span>{filteredHorses.length?safePage*pageSize+1:0}–{Math.min((safePage+1)*pageSize,filteredHorses.length)} of {filteredHorses.length} horses</span><div><button disabled={safePage===0} onClick={()=>setPage(safePage-1)}>‹</button>{Array.from({length:pageCount},(_,i)=><button key={i} className={i===safePage?styles.pageActive:''} onClick={()=>setPage(i)}>{i+1}</button>)}<button disabled={safePage+1>=pageCount} onClick={()=>setPage(safePage+1)}>›</button></div><label>Rows <select value={pageSize} onChange={e=>setPageSize(Number(e.target.value))}>{[25,50,100].map(n=><option key={n}>{n}</option>)}</select></label></div>
       </div>
-      {preview&&<aside className={styles.previewPanel}><div className={styles.previewPlaceholder}><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 53V34L24 17 24 6 36 15 46 12 52 35 42 43 32 35 26 53Z"/><circle cx="40" cy="25" r="2"/></svg><small>No horse photo on file</small></div><h2>{getHorseDisplayName(preview)}</h2><span className={styles.numberBadge}>No. {preview.horse_number||'—'}</span><span className={styles.statusPill+' '+getStatusClass(preview)}>{getStatusLabel(preview)}</span><dl className={styles.detailFacts}>{[['Type',preview.horse_type],['Location',getStableLocationLabel(preview)],['Planning',yesNo(preview.show_in_rider_planning)],['Sire',preview.sire_name],['Dam',preview.dam_name],['Date of birth',formatDate(preview.birth_date)]].map(([l,v])=><div key={l}><dt>{l}</dt><dd>{v||'—'}</dd></div>)}</dl><h3>Quick actions</h3><button className={styles.profileAddButton} onClick={()=>void openHorse(preview)}>View full profile →</button><button className={styles.rowActionButton} onClick={()=>openHorseEdit(preview)}>Edit horse</button><button className={styles.rowActionButton} onClick={()=>onMoveHorse?.(preview.id)}>↔ Move horse</button></aside>}</div>
+      {preview&&<aside className={styles.previewPanel}>{photoCard(preview)}<h2>{getHorseDisplayName(preview)}</h2><div className={styles.previewBadges}><span className={styles.numberBadge}>No. {preview.horse_number||'—'}</span><span className={styles.statusPill+' '+getStatusClass(preview)}>{getStatusLabel(preview)}</span><span>{preview.horse_type||'—'}</span></div><dl className={styles.detailFacts}>{[['Type',preview.horse_type],['Location',getStableLocationLabel(preview)],['Planning',yesNo(preview.show_in_rider_planning)],['Sire',preview.sire_name],['Dam',preview.dam_name],['Date of birth',formatDate(preview.birth_date)]].map(([l,v])=><div key={l}><dt>{l}</dt><dd>{v||'—'}</dd></div>)}</dl><h3>Quick actions</h3><button className={styles.profileAddButton} onClick={()=>void openHorse(preview)}>View full profile →</button><button className={styles.rowActionButton} onClick={()=>openHorseEdit(preview)}>Edit horse</button><button className={styles.rowActionButton} onClick={()=>onMoveHorse?.(preview.id)}>↔ Move horse</button></aside>}</div>
       {adding&&<div className={styles.editOverlay}><form className={styles.editDialog} onSubmit={createHorse}><h2>Add horse</h2><label className={styles.editField}>Official name<input required value={newName} onChange={e=>setNewName(e.target.value)}/></label><label className={styles.editField}>Number<input value={newNumber} onChange={e=>setNewNumber(e.target.value)}/></label><label className={styles.editField}>Type<select value={newType} onChange={e=>setNewType(e.target.value as HorseType|' >')}><option value=" >">Select type</option>{['Sport horse','Young horse','Foal','Mare','Mare with foal'].map(t=><option key={t}>{t}</option>)}</select></label>{listFeedback&&<p>{listFeedback}</p>}<div className={styles.editDialogActions}><button type="button" className={styles.rowActionButton} onClick={()=>setAdding(false)} disabled={addBusy}>Cancel</button><button className={styles.profileAddButton} disabled={addBusy}>Save horse</button></div></form></div>}
       {editingHorse ? <HorseEditDialog horse={editingHorse} onClose={() => setEditingHorse(null)} onSave={saveHorseEdits} /> : null}
     </section>
   )
 }
 
+function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
 function HorseEditDialog({
   horse,
   onClose,

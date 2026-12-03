@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import styles from './HorsesTab.module.css'
+import {openMedicalFile} from '../VetTab/secureMedicalFile'
 
 type HorseType = 'Sport horse' | 'Young horse' | 'Foal' | 'Mare' | 'Mare with foal'
 type StableStatus = 'active' | 'away' | 'inactive'
@@ -45,6 +46,14 @@ type Horse = {
   notes: string | null
 }
 
+type MedicalCase={id:string;complaint:string;complaint_date:string;vet_comment:string|null;required_treatment:string|null;case_status:string|null;is_done:boolean;followup_on:string|null}
+type MedicalPlan={id:string;instructions:string;start_date:string;end_date:string;cancelled_at:string|null;authorized_by:string}
+type MedicalLab={id:string;test_type:string;sample_taken_on:string;result_status:string;final_file_url:string|null;partial_file_url:string|null;result_file_url:string|null}
+type MedicalXray={id:string;taken_on:string|null;note:string|null;xray_url:string|null;report_url:string|null;needs_surgery:boolean;surgery_done:boolean}
+type MedicalDoc={id:string;filename:string;category:string;object_path:string;created_at:string}
+type MedicalData={cases:MedicalCase[];plans:MedicalPlan[];labs:MedicalLab[];xrays:MedicalXray[];docs:MedicalDoc[]}
+const emptyMedical:MedicalData={cases:[],plans:[],labs:[],xrays:[],docs:[]}
+const profileTabs=['Overview','Veterinary','Vaccinations','Deworming','Farrier','Treatments','Laboratory','X-rays & reports','Documents','Breeding & pregnancy']
 type HorseEditValues = Pick<Horse, 'name' | 'registered_name' | 'horse_number' | 'horse_type' | 'notes' | 'ueln' | 'microchip' | 'registered_sex' | 'birth_date' | 'sire_name' | 'dam_name' | 'damsire_name'>
 
 type Vaccination = {
@@ -105,6 +114,20 @@ export default function HorsesTab({
   const [listFeedback, setListFeedback] = useState('')
   const [planningSaving,setPlanningSaving]=useState<string|null>(null)
   const [planningOnly,setPlanningOnly]=useState(false)
+  const [locationFilter,setLocationFilter]=useState('All'),[typeFilter,setTypeFilter]=useState('All')
+  const [previewId,setPreviewId]=useState(''),[profileTab,setProfileTab]=useState('Overview')
+  const [medical,setMedical]=useState<MedicalData>(emptyMedical),[medicalLoading,setMedicalLoading]=useState(false),[medicalError,setMedicalError]=useState('')
+  const [adding,setAdding]=useState(false),[newName,setNewName]=useState(''),[newNumber,setNewNumber]=useState(''),[newType,setNewType]=useState<HorseType|' >'>(' >'),[addBusy,setAddBusy]=useState(false)
+  async function loadMedical(id:string){
+    setMedicalLoading(true);setMedicalError('');setMedical(emptyMedical)
+    const r=await Promise.all([supabase.from('vet_visit_items').select('id,complaint,complaint_date,vet_comment,required_treatment,case_status,is_done,followup_on').eq('horse_id',id).order('complaint_date',{ascending:false}),supabase.from('vet_treatment_plans').select('id,instructions,start_date,end_date,cancelled_at,authorized_by').eq('horse_id',id),supabase.from('horse_lab_results').select('id,test_type,sample_taken_on,result_status,final_file_url,partial_file_url,result_file_url').eq('horse_id',id),supabase.from('horse_xray_records').select('id,taken_on,note,xray_url,report_url,needs_surgery,surgery_done').eq('horse_id',id),supabase.from('vet_case_documents').select('id,filename,category,object_path,created_at').eq('horse_id',id)])
+    const err=r.find(x=>x.error)?.error
+    if(err)setMedicalError(err.message)
+    else setMedical({cases:r[0].data as MedicalCase[],plans:r[1].data as MedicalPlan[],labs:r[2].data as MedicalLab[],xrays:r[3].data as MedicalXray[],docs:r[4].data as MedicalDoc[]})
+    setMedicalLoading(false)
+  }
+  async function createHorse(e:FormEvent<HTMLFormElement>){e.preventDefault();if(addBusy||!newName.trim())return;setAddBusy(true);setListFeedback('');try{const {error}=await supabase.from('horses').insert({name:newName.trim(),registered_name:newName.trim(),horse_number:newNumber.trim()||null,horse_type:newType===' >'?null:newType,active:true,stable_status:'active',show_in_rider_planning:false});if(error)throw error;setAdding(false);setNewName('');setNewNumber('');setNewType(' >');await loadHorses();setListFeedback('Horse added.')}catch(e){setListFeedback(typeof e==='object'&&e&&'message'in e?String(e.message):String(e))}finally{setAddBusy(false)}}
+
 
   const [vaccinations, setVaccinations] = useState<Vaccination[]>([])
   const [vaccinationsLoading, setVaccinationsLoading] = useState(false)
@@ -306,9 +329,9 @@ export default function HorsesTab({
             ? horse.active !== false
             : horse.active === false
 
-      return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true)
+      return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true) && (locationFilter==='All'||(horse.moved_to_location||horse.stable_location||'Unknown')===locationFilter) && (typeFilter==='All'||(horse.horse_type||'Unknown')===typeFilter)
     })
-  }, [horses, search, activeFilter, planningOnly])
+  }, [horses, search, activeFilter, planningOnly,locationFilter,typeFilter])
 
   const selectedHorse = useMemo(() => {
     return horses.find((horse) => horse.id === selectedHorseId) || null
@@ -344,6 +367,8 @@ export default function HorsesTab({
 
   const openHorse = async (horse: Horse) => {
     setSelectedHorseId(horse.id)
+    setProfileTab('Overview')
+    void loadMedical(horse.id)
     setNoteDraft(horse.notes || '')
     setNoteEditing(false)
     setNoteFeedback('')
@@ -359,6 +384,7 @@ export default function HorsesTab({
     await Promise.all([
       loadVaccinations(horse.id),
       loadDeworming(horse.id),
+      loadFarrierHistory(horse.id),
     ])
   }
 
@@ -397,6 +423,7 @@ export default function HorsesTab({
   }
 
   const getStableLocationLabel = (horse: Horse) => {
+    if (horse.moved_to_location) return [horse.moved_to_location,horse.moved_to_detail].filter(Boolean).join(' · ')
     if (!horse.stable_location) return '—'
 
     if (horse.box_number) {
@@ -537,6 +564,8 @@ export default function HorsesTab({
       { id: 'farrier', historyKey: 'farrier' as const, label: selectedHorse.farrier_name ? `Farrier · ${selectedHorse.farrier_name}` : 'Farrier', last: selectedHorse.farrier_last_done, due: getNextFarrierDateValue(selectedHorse), menu: 'Farrier' as const, vaccineType: undefined, history: farrierHistory.map((item) => ({ id: item.id, date: item.visit_date, due: null, detail: item.farrier_name || 'Farrier not specified', notes: item.notes || item.visit_type })) },
     ]
     const recentActivity = [
+      ...medical.cases.map(item=>({id:item.id,date:item.complaint_date,title:'Veterinary · '+item.complaint,detail:item.vet_comment||'Concern recorded'})),
+      ...medical.labs.map(item=>({id:item.id,date:item.sample_taken_on,title:'Laboratory · '+item.test_type,detail:item.result_status})),
       ...vaccinations.map((item) => ({ id: item.id, date: item.administered_on, title: `Vaccination recorded · ${item.vaccine_type === 'rhino' ? 'Rhino' : 'Flu + tetanus'}`, detail: item.product_name || 'Product not specified' })),
       ...dewormingRecords.map((item) => ({ id: item.id, date: item.administered_on, title: 'Deworming recorded', detail: item.product_name || 'Product not specified' })),
       ...(farrierHistory.length ? farrierHistory.map((item) => ({ id: item.id, date: item.visit_date, title: 'Farrier visit recorded', detail: item.farrier_name || 'Farrier not specified' })) : selectedHorse.farrier_last_done ? [{ id: `farrier-${selectedHorse.id}`, date: selectedHorse.farrier_last_done, title: 'Farrier visit recorded', detail: selectedHorse.farrier_name || 'Farrier not specified' }] : []),
@@ -577,6 +606,24 @@ export default function HorsesTab({
 
         {listFeedback ? <div className={styles.listFeedback} role="status" aria-live="polite">{listFeedback}</div> : null}
 
+        <nav className={styles.profileTabs}>{profileTabs.map(t=><button key={t} className={profileTab===t?styles.tabActive:''} onClick={()=>setProfileTab(t)}>{t}</button>)}</nav>
+        {medicalError&&<div className={styles.listFeedback}>Medical records could not be loaded: {medicalError}</div>}
+        {medicalLoading&&<small>Loading medical records…</small>}
+        {profileTab==='Overview'&&<div className={styles.overviewCards}>
+          <section className={styles.profilePanel}><h3>Health status</h3><div className={medical.cases.some(x=>!x.is_done)?styles.healthWarning:styles.healthNeutral}>{medicalLoading?'Loading…':medicalError?'Status unavailable':medical.cases.some(x=>!x.is_done)?medical.cases.filter(x=>!x.is_done).length+' open medical cases':'No open medical cases recorded'}</div><button className={styles.textAction} onClick={()=>setProfileTab('Veterinary')}>View medical cases →</button></section>
+          <section className={styles.profilePanel}><h3>Upcoming care</h3>{careRows.map(r=><div className={styles.compactFact} key={r.id}><strong>{r.label}</strong><span>{formatDate(r.due)}</span><span className={getCareStatus(r.due).tone}>{getCareStatus(r.due).label}</span></div>)}</section>
+          <section className={styles.profilePanel}><h3>Breeding & treatments</h3><div className={styles.compactFact}><strong>Pregnancy</strong><span>{yesNo(selectedHorse.pregnant)}</span></div><div className={styles.compactFact}><strong>Current treatment plans</strong><span>{medicalLoading||medicalError?'—':medical.plans.filter(p=>!p.cancelled_at&&p.start_date<=new Date().toISOString().slice(0,10)&&p.end_date>=new Date().toISOString().slice(0,10)).length}</span></div><button className={styles.textAction} onClick={()=>setProfileTab('Treatments')}>View treatments →</button></section>
+        </div>}
+        {profileTab!=='Overview'&&<section className={styles.profilePanel}><div className={styles.profilePanelHeading}><h3>{profileTab}</h3><button className={styles.rowActionButton} onClick={()=>setProfileTab('Overview')}>Overview</button></div>
+        {profileTab==='Veterinary'&&<><button className={styles.profileAddButton} onClick={()=>onVetQuickAction?.('Visits',selectedHorse.id)}>+ Add concern</button>{medical.cases.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.complaint}</strong><small>{formatDate(x.complaint_date)} · {x.is_done?'Resolved':x.case_status||'Open'}</small><p>{x.vet_comment}</p><p>{x.required_treatment}</p><small>Follow-up: {formatDate(x.followup_on)}</small></div>)}{!medical.cases.length&&!medicalLoading&&<p>No medical cases recorded.</p>}</>}
+        {['Vaccinations','Deworming','Farrier'].includes(profileTab)&&careRows.filter(r=>profileTab==='Vaccinations'?r.menu==='Vaccinations':r.menu===profileTab).map(r=><div className={styles.medicalRow} key={r.id}><div className={styles.compactFact}><strong>{r.label}</strong><span>Next due: {formatDate(r.due)}</span><button className={styles.rowActionButton} onClick={()=>onVetQuickAction?.(r.menu,selectedHorse.id,r.vaccineType)}>+ Add record</button></div>{r.history.map(x=><div className={styles.compactFact} key={x.id}><strong>{formatDate(x.date)}</strong><span>{x.detail}</span><small>{x.notes}</small></div>)}</div>)}
+        {profileTab==='Treatments'&&medical.plans.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.instructions}</strong><small>{formatDate(x.start_date)} – {formatDate(x.end_date)} · {x.authorized_by} · {x.cancelled_at?'Stopped':'Prescribed'}</small></div>)}
+        {profileTab==='Laboratory'&&medical.labs.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.test_type} · {x.result_status}</strong><small>{formatDate(x.sample_taken_on)}</small>{[x.partial_file_url,x.final_file_url||x.result_file_url].filter((v):v is string=>!!v).map((v,i)=><button key={v} className={styles.rowActionButton} onClick={()=>void openMedicalFile('horse-lab-results',v).catch(e=>alert(String(e)))}>Open result {i+1}</button>)}</div>)}
+        {profileTab==='X-rays & reports'&&medical.xrays.map(x=><div className={styles.medicalRow} key={x.id}><strong>{formatDate(x.taken_on)}</strong><p>{x.note}</p>{x.needs_surgery&&<small>{x.surgery_done?'Surgery recorded':'Surgery pending'}</small>}{[x.xray_url,x.report_url].filter((v):v is string=>!!v).map((v,i)=><button key={v} className={styles.rowActionButton} onClick={()=>void openMedicalFile('horse-xrays',v).catch(e=>alert(String(e)))}>Open file {i+1}</button>)}</div>)}
+        {profileTab==='Documents'&&medical.docs.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.filename}</strong><small>{x.category} · {formatDate(x.created_at)}</small><button className={styles.rowActionButton} onClick={()=>void openMedicalFile('vet-case-documents',x.object_path).catch(e=>alert(String(e)))}>Open document</button></div>)}
+        {profileTab==='Breeding & pregnancy'&&<><p>Pregnant: {yesNo(selectedHorse.pregnant)}</p><p>Last in heat: {formatDate(selectedHorse.last_in_heat_date)}</p><p>{selectedHorse.pregnancy_notes||'No breeding notes recorded'}</p><button className={styles.rowActionButton} onClick={()=>openHorseEdit(selectedHorse)}>Edit pedigree</button></>}
+        {((profileTab==='Treatments'&&!medical.plans.length)||(profileTab==='Laboratory'&&!medical.labs.length)||(profileTab==='X-rays & reports'&&!medical.xrays.length)||(profileTab==='Documents'&&!medical.docs.length))&&!medicalLoading&&!medicalError&&<p>No records available.</p>}
+        </section>}
         <div className={styles.printSheet}>
           <div className={styles.printSheetHeader}>
             <h1>{getHorseDisplayName(selectedHorse)}</h1>
@@ -587,7 +634,7 @@ export default function HorsesTab({
           <table className={styles.printCareTable}><thead><tr><th>Care</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead><tbody>{careRows.map((row) => <tr key={row.id}><td>{row.label}</td><td>{formatDate(row.last)}</td><td>{formatDate(row.due)}</td><td>{getCareStatus(row.due).label}</td></tr>)}</tbody></table>
         </div>
 
-        <section className={styles.pedigreePanel}><div className={styles.pedigreeHeading}><div><span className={styles.kicker}>BREEDING</span><h2>Pedigree</h2></div><button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(selectedHorse)}>Edit pedigree</button></div><div className={styles.pedigreeGrid}>{([['Sire',selectedHorse.sire_name],['Dam',selectedHorse.dam_name],['Dam’s sire',selectedHorse.damsire_name]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value || 'Not recorded'}</strong></div>)}</div></section>
+        {profileTab==='Overview'&&<><section className={styles.pedigreePanel}><div className={styles.pedigreeHeading}><div><span className={styles.kicker}>BREEDING</span><h2>Pedigree</h2></div><button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(selectedHorse)}>Edit pedigree</button></div><div className={styles.pedigreeGrid}>{([['Sire',selectedHorse.sire_name],['Dam',selectedHorse.dam_name],['Dam’s sire',selectedHorse.damsire_name]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value || 'Not recorded'}</strong></div>)}</div></section>
         <section className={styles.careOverview}>
           <div className={styles.careHeading}><div><span className={styles.careEyebrow}>CARE FOLLOW-UP</span><h2>Care overview</h2><p>See what is due and record care without searching through separate screens.</p></div></div>
           <div className={styles.careTableWrap}>
@@ -654,11 +701,13 @@ export default function HorsesTab({
             </dl>
           </section>
         </div>
+        </>}
         {editingHorse ? <HorseEditDialog horse={editingHorse} onClose={() => setEditingHorse(null)} onSave={saveHorseEdits} /> : null}
       </section>
     )
   }
 
+  const preview=filteredHorses.find(h=>h.id===previewId)||filteredHorses[0]
   return (
     <section className={styles.panel}>
       <div className={styles.header}>
@@ -668,10 +717,7 @@ export default function HorsesTab({
           <p>Overview of all horses currently stored in Supabase.</p>
         </div>
 
-        <div className={styles.countBox}>
-          <span>Visible horses</span>
-          <strong>{filteredHorses.length}</strong>
-        </div>
+        <div className={styles.countGrid}>{[['Visible horses',filteredHorses.length],['Planning horses',horses.filter(h=>h.active!==false&&h.show_in_rider_planning).length],['Mares',horses.filter(h=>h.active!==false&&['Mare','Mare with foal'].includes(h.horse_type||'')).length],['Foals / young horses',horses.filter(h=>h.active!==false&&['Foal','Young horse'].includes(h.horse_type||'')).length]].map(([label,n])=><div className={styles.countBox} key={label}><span>{label}</span><strong>{n}</strong></div>)}</div>
       </div>
 
       {listFeedback ? <div className={styles.listFeedback} role="status" aria-live="polite">{listFeedback}</div> : null}
@@ -686,7 +732,7 @@ export default function HorsesTab({
           />
         </div>
 
-        <div className={styles.filters}><label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,whiteSpace:"nowrap"}}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
+        <div className={styles.filters}><select className={styles.filter} value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="All">All locations</option>{Array.from(new Set(horses.map(h=>h.moved_to_location||h.stable_location||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select><select className={styles.filter} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="All">All types</option>{Array.from(new Set(horses.map(h=>h.horse_type||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select><label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,whiteSpace:"nowrap"}}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
           <select
             className={styles.filter}
             value={activeFilter}
@@ -697,11 +743,11 @@ export default function HorsesTab({
             <option value="All">All horses</option>
             <option value="Active">Active only</option>
             <option value="Inactive">Inactive only</option>
-          </select>
+          </select><button className={styles.profileAddButton} onClick={()=>setAdding(true)}>+ Add horse</button>
         </div>
       </div>
 
-      <div className={styles.tableCard}>
+      <div className={styles.listLayout}><div className={styles.tableCard}>
         <div className={styles.tableHead}>
           <div>Name / number</div>
           <div>Pedigree</div>
@@ -718,7 +764,7 @@ export default function HorsesTab({
             filteredHorses.map((horse) => (
               <div
                 key={horse.id}
-                className={styles.row}
+                className={styles.row+(preview?.id===horse.id?' '+styles.selectedRow:'')} onClick={()=>setPreviewId(horse.id)}
               >
                 <div className={styles.nameCell}>
                   <button type="button" className={styles.nameOpenButton} onClick={() => void openHorse(horse)} aria-label={`Open details for ${getHorseDisplayName(horse)}`}>{getHorseDisplayName(horse)}</button>
@@ -751,6 +797,8 @@ export default function HorsesTab({
           )}
         </div>
       </div>
+      {preview&&<aside className={styles.previewPanel}><div className={styles.previewPlaceholder}><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 53V34L24 17 24 6 36 15 46 12 52 35 42 43 32 35 26 53Z"/><circle cx="40" cy="25" r="2"/></svg><small>No horse photo on file</small></div><h2>{getHorseDisplayName(preview)}</h2><span className={styles.numberBadge}>No. {preview.horse_number||'—'}</span><span className={styles.statusPill+' '+getStatusClass(preview)}>{getStatusLabel(preview)}</span><dl className={styles.detailFacts}>{[['Type',preview.horse_type],['Location',getStableLocationLabel(preview)],['Planning',yesNo(preview.show_in_rider_planning)],['Sire',preview.sire_name],['Dam',preview.dam_name],['Date of birth',formatDate(preview.birth_date)]].map(([l,v])=><div key={l}><dt>{l}</dt><dd>{v||'—'}</dd></div>)}</dl><h3>Quick actions</h3><button className={styles.profileAddButton} onClick={()=>void openHorse(preview)}>View full profile →</button><button className={styles.rowActionButton} onClick={()=>openHorseEdit(preview)}>Edit horse</button><button className={styles.rowActionButton} onClick={()=>onMoveHorse?.(preview.id)}>↔ Move horse</button></aside>}</div>
+      {adding&&<div className={styles.editOverlay}><form className={styles.editDialog} onSubmit={createHorse}><h2>Add horse</h2><label className={styles.editField}>Official name<input required value={newName} onChange={e=>setNewName(e.target.value)}/></label><label className={styles.editField}>Number<input value={newNumber} onChange={e=>setNewNumber(e.target.value)}/></label><label className={styles.editField}>Type<select value={newType} onChange={e=>setNewType(e.target.value as HorseType|' >')}><option value=" >">Select type</option>{['Sport horse','Young horse','Foal','Mare','Mare with foal'].map(t=><option key={t}>{t}</option>)}</select></label>{listFeedback&&<p>{listFeedback}</p>}<div className={styles.editDialogActions}><button type="button" className={styles.rowActionButton} onClick={()=>setAdding(false)} disabled={addBusy}>Cancel</button><button className={styles.profileAddButton} disabled={addBusy}>Save horse</button></div></form></div>}
       {editingHorse ? <HorseEditDialog horse={editingHorse} onClose={() => setEditingHorse(null)} onSave={saveHorseEdits} /> : null}
     </section>
   )

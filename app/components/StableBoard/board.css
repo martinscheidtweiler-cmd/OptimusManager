@@ -311,3 +311,18 @@
 .sb.sb-dark-daily .sb-new-daily .sb-task-clock,.sb.sb-dark-daily .sb-new-daily .sb-start-hint{left:5px;bottom:5px;max-width:calc(100% - 35px);font-size:10px}
 .sb.sb-dark-daily .sb-task-options{position:absolute;right:3px;bottom:3px;min-width:28px;width:28px;height:21px;min-height:21px;padding:0;line-height:15px;font-size:20px;font-weight:700;color:#d7dbe2;background:#272a2e;border:1px solid #3b3e43;border-radius:4px;z-index:2}
 .sb .sb-move-option{min-height:36px;font-size:13px;font-weight:650;text-align:left}
+
+/* Direct actions in the task options dialog. */
+.sb.sb-dark-daily .sb-remark-modal{width:min(540px,94vw);padding:19px;gap:12px}
+.sb .sb-option-section{padding:0 0 12px;border-bottom:1px solid #363940}
+.sb-option-section h3,.sb-options-remarks{font-size:12px;font-weight:650;margin:0 0 8px;color:#dce0e6}
+.sb-direct-riders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.sb .sb-direct-riders button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:5px 3px;border:1px solid #40444c;background:#24272d;border-radius:6px;font-size:12px;color:#f0f1f3}
+.sb .sb-direct-riders button.current{border-color:#64816e;background:#26362d;opacity:1;color:#c5decf}
+.sb-direct-riders .sb-initial{width:22px;height:22px;font-size:10px}.sb-direct-riders small{font-size:9px;color:#a6c5af}
+.sb.sb-dark-daily .sb-timer-controls{background:transparent;border:0;padding:0;gap:9px}.sb-timer-heading>span:first-child{font-size:12px;letter-spacing:0;color:#dce0e6;text-transform:none}.sb-timer-heading{padding-top:2px}.sb-timer-state{font-size:12px}
+.sb .sb-timer-actions{display:flex;gap:7px;flex-wrap:wrap}.sb .sb-timer-actions button{flex:1 1 125px;min-height:40px;padding:7px;font-size:12px;font-weight:650;border-radius:6px}
+.sb.sb-dark-daily .sb-timer-actions .sb-timer-positive{background:#234735;border-color:#416d53;color:#c6f2d5}
+.sb.sb-dark-daily .sb-timer-actions .sb-timer-neutral{background:#292c32;border-color:#42464f;color:#e5e7eb}
+.sb.sb-dark-daily .sb-timer-actions .sb-timer-danger{background:#392527;border-color:#664044;color:#f1b6b6}
+.sb .sb-options-remarks{margin:0}.sb .sb-remark-modal textarea{min-height:74px}.sb .sb-modal-actions{display:flex;justify-content:flex-end;gap:8px}.sb .sb-modal-actions button{min-height:36px}

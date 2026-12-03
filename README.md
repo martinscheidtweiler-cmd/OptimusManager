@@ -56,3 +56,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Production deployment: approved Stable Board layout and touch controls f8cd01b. -->
 
 <!-- Deploy manager headerless navigation and Farrier redesign d8386b4. -->
+
+<!-- Deploy unified Veterinary management module 97341af. -->

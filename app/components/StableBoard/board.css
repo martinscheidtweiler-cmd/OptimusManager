@@ -326,3 +326,8 @@
 .sb.sb-dark-daily .sb-timer-actions .sb-timer-neutral{background:#292c32;border-color:#42464f;color:#e5e7eb}
 .sb.sb-dark-daily .sb-timer-actions .sb-timer-danger{background:#392527;border-color:#664044;color:#f1b6b6}
 .sb .sb-options-remarks{margin:0}.sb .sb-remark-modal textarea{min-height:74px}.sb .sb-modal-actions{display:flex;justify-content:flex-end;gap:8px}.sb .sb-modal-actions button{min-height:36px}
+
+/* Weekly planning: icon-only remark control; daily options unaffected. */
+.sb .sb-weekly .sb-remark-btn span{display:none!important}
+.sb .sb-weekly .sb-remark-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;overflow:hidden}
+.sb .sb-weekly .sb-remark-btn svg{display:block;width:11px;height:11px;flex-shrink:0}

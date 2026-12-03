@@ -301,3 +301,13 @@
 .sb .sb-available-pick{background:#1c1e21;border-color:#303337;border-radius:4px;min-height:30px;font-size:11px;margin:3px 0;padding:4px 7px}.sb .sb-available-pick b{background:transparent;border:0;padding:0;color:#adb3bc}
 .sb-extra .sb-red-heading{font-size:13px}.sb-extra-restricted{background:#211b1c;border-color:#443033;border-radius:4px}
 @media(min-width:1500px){.sb.sb-dark-daily .sb-new-daily .sb-horse-name{font-size:12px}.sb.sb-dark-daily .sb-new-daily .sb-new-task .sb-chip{min-height:45px}}
+
+/* One options button; activity is visible at a glance. */
+.sb.sb-dark-daily .sb-new-daily .sb-new-task .sb-chip{padding:5px 5px 24px;min-height:57px}
+.sb.sb-dark-daily .sb-new-daily .sb-horse-name{height:16px;line-height:16px;min-height:16px;font-weight:650;font-size:12px}
+.sb.sb-dark-daily .sb-new-daily .sb-card-activity{position:static;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:4px;width:auto;height:16px;margin:2px 0 0;color:#d7dbe2;font-size:10px;font-weight:650;line-height:16px}
+.sb.sb-dark-daily .sb-new-daily .sb-card-activity svg{width:15px;height:15px;flex-shrink:0}
+.sb.sb-dark-daily .sb-new-daily .sb-remark-preview{margin:2px 0 0;font-size:9px;line-height:12px}
+.sb.sb-dark-daily .sb-new-daily .sb-task-clock,.sb.sb-dark-daily .sb-new-daily .sb-start-hint{left:5px;bottom:5px;max-width:calc(100% - 35px);font-size:10px}
+.sb.sb-dark-daily .sb-task-options{position:absolute;right:3px;bottom:3px;min-width:28px;width:28px;height:21px;min-height:21px;padding:0;line-height:15px;font-size:20px;font-weight:700;color:#d7dbe2;background:#272a2e;border:1px solid #3b3e43;border-radius:4px;z-index:2}
+.sb .sb-move-option{min-height:36px;font-size:13px;font-weight:650;text-align:left}

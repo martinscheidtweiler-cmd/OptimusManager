@@ -790,7 +790,7 @@ export default function HorsesTab({
               >
                 <div className={styles.nameCell}>
                   <button type="button" className={styles.nameOpenButton} onClick={() => setPreviewId(horse.id)} onKeyDown={e=>{if(e.key==='Enter')void openHorse(horse)}} aria-label={`Preview ${getHorseDisplayName(horse)}; double click to open profile`}>{getHorseDisplayName(horse)}</button>
-                  <div className={styles.nameMetadata}><label style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:11,color:"#555",cursor:"pointer"}}><input type="checkbox" style={{accentColor:"#252525"}} checked={horse.show_in_rider_planning===true} disabled={planningSaving!==null||horse.active===false} onChange={()=>void togglePlanning(horse)}/> Planning</label>
+                  <div className={styles.nameMetadata}>
                     {horse.horse_number ? <span className={styles.numberBadge}>No. {horse.horse_number}</span> : null}
                   </div>
                 </div>
@@ -807,9 +807,10 @@ export default function HorsesTab({
                 <div className={styles.locationCell}><HorseIcon kind="pin"/>{getStableLocationLabel(horse)}</div>
 
                 <div className={styles.rowActions} onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
-                  <button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(horse)}>Edit</button>
-                  <button type="button" className={styles.rowActionButton} onClick={() => onMoveHorse?.(horse.id)}>Move</button>
-                  <details className={styles.rowMenu}><summary aria-label="More actions">⋯</summary><div><button type="button" onClick={()=>void openHorse(horse)}>Open profile</button><button type="button" disabled={archivingHorseId===horse.id} onClick={()=>void (horse.active===false?restoreHorse(horse):archiveHorse(horse))}>{horse.active===false?'Restore horse':'Remove horse'}</button></div></details>
+                  <button type="button" className={styles.iconAction+' '+(horse.show_in_rider_planning===true?styles.planningOn:styles.planningOff)} aria-pressed={horse.show_in_rider_planning===true} title={horse.show_in_rider_planning===true?'Remove from planning':'Add to planning'} aria-label={horse.show_in_rider_planning===true?'Remove from planning':'Add to planning'} disabled={planningSaving!==null||horse.active===false} onClick={()=>void togglePlanning(horse)}><HorseIcon kind={horse.show_in_rider_planning===true?'calendar-check':'calendar-plus'}/></button>
+                  <button type="button" className={styles.iconAction} title="Move horse" aria-label="Move horse" onClick={()=>onMoveHorse?.(horse.id)}><HorseIcon kind="move"/></button>
+                  <button type="button" className={styles.iconAction} title="Edit horse" aria-label="Edit horse" onClick={()=>openHorseEdit(horse)}><HorseIcon kind="edit"/></button>
+                  <button type="button" className={styles.iconAction+' '+(horse.active===false?styles.planningOn:styles.removeAction)} title={horse.active===false?'Restore horse':'Remove from active list'} aria-label={horse.active===false?'Restore horse':'Remove from active list'} disabled={archivingHorseId===horse.id} onClick={()=>void(horse.active===false?restoreHorse(horse):archiveHorse(horse))}><HorseIcon kind={horse.active===false?'restore':'trash'}/></button>
                 </div>
               </div>
             ))}
@@ -827,7 +828,7 @@ export default function HorsesTab({
   )
 }
 
-function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
+function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar-check'||kind==='calendar-plus'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>{kind==='calendar-check'?<path d="m8 15 3 3 5-6"/>:<path d="M12 12v6M9 15h6"/>}</>:kind==='move'?<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>:kind==='edit'?<><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></>:kind==='trash'?<><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>:kind==='restore'?<><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
 function HorseEditDialog({
   horse,
   onClose,

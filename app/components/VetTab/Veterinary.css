@@ -50,3 +50,36 @@
 @media(max-width:1100px){.vm .vm-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.vm{padding:2px 0 12px}.vm-head h2{font-size:28px}.vm .vm-main-tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;gap:3px}.vm .vm-main-tabs button{padding:9px 11px}.vm .vm-overview-kpis{gap:7px}.vm .vm-overview-kpis .vm-kpi{padding:12px;min-height:100px}.vm-overview-kpis .vm-kpi strong{font-size:30px}.vm-overview-strip{grid-template-columns:1fr;gap:5px}.vm-worklist-panel{padding:10px}.vm-worklist-panel .vm-section-head h3{font-size:17px}}
 @media print{.vm-subtabs,.vm-overview-strip{display:none!important}.vm-worklist-panel{border:0;padding:0}.vm-worklist-panel td,.vm-worklist-panel th{padding:5px}.vm-worklist-panel table{min-width:0;font-size:10px}}
+
+/* Horse-profile design language throughout the veterinary module. */
+.vm{background:#fff;border-radius:12px;padding:24px 28px 32px;color:#18191b}
+.vm-head{margin:0 0 24px}
+.vm-section-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.vm .vm-section-tiles button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;align-items:end;gap:14px;min-height:130px;padding:18px 17px;border-radius:13px;border:1px solid #ededee;background:#f5f5f6;color:#171719;text-align:left;transition:background .15s,border-color .15s}
+.vm .vm-section-tiles button>svg{grid-column:1/-1;width:30px;height:30px;align-self:start}
+.vm .vm-section-tiles button>span:first-of-type{font-size:15px;font-weight:750;line-height:1.2}
+.vm .vm-section-tiles button:hover{background:#e8e9eb;border-color:#cdd0d3}
+.vm .vm-section-tiles button.active{background:#e9eaec;border-color:#b9bbbf;box-shadow:inset 0 -3px 0 #262729;color:#171719}
+.vm-tile-arrow{font-size:19px;color:#414144;line-height:1}
+.vm-subtabs{background:transparent;border-radius:0;padding:0 0 16px;border-bottom:1px solid #e8e8ea;margin:0 0 24px}
+.vm .vm-subtabs button{background:#f4f4f5;border:1px solid #e6e6e8;min-height:44px;padding:10px 14px;border-radius:8px;color:#242426;font-size:13px}
+.vm .vm-subtabs button.active{background:#202124;border-color:#202124;color:white;box-shadow:none}
+.vm .vm-overview-kpis{gap:12px;margin-bottom:24px}
+.vm .vm-overview-kpis .vm-kpi{min-height:100px;border-radius:12px;padding:16px 18px;background:#fff}
+.vm-overview-kpis .vm-kpi strong{font-size:30px}
+.vm-worklist-panel,.vm-content-panel{padding:21px 23px;border:1px solid #e3e3e5;border-radius:12px;background:white;min-width:0;box-shadow:none}
+.vm-content-panel>.vm-section-head:first-child{margin-top:0}
+.vm-content-panel .vm-section-head h3{font-size:19px;letter-spacing:-.025em}
+.vm-content-panel .vm-scroll{border-color:#e8e8ea;border-radius:8px;max-height:none}
+.vm-content-panel table{font-size:13px}
+.vm-content-panel th{background:#f5f5f6;color:#666;font-size:11px;font-weight:650}
+.vm-content-panel td,.vm-content-panel th{padding:12px 14px;border-bottom:1px solid #ebebed}
+.vm-content-panel .vm-record{padding:13px 0;border-bottom:1px solid #eee}
+.vm-content-panel .vm-visit-card{padding:18px;border-radius:12px;gap:10px}
+.vm-content-panel .vm-visit-card b{font-size:15px}
+.vm-content-panel .vm-panel{border-color:#e3e3e5;border-radius:12px;padding:18px}
+.vm-overview-strip{margin:20px 0 0}
+.vm .vm-overview-strip button{border-radius:10px;background:#f5f5f6;border-color:#ededee}
+@media(max-width:1000px){.vm{padding:18px}.vm-section-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.vm{padding:12px}.vm-section-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}.vm .vm-section-tiles button{min-height:100px;padding:13px}.vm .vm-section-tiles button>span:first-of-type{font-size:13px}.vm-worklist-panel,.vm-content-panel{padding:12px}.vm-subtabs{gap:6px}.vm .vm-subtabs button{font-size:12px;padding:8px 10px}}
+@media print{.vm-section-tiles,.vm-subtabs{display:none!important}.vm-content-panel,.vm-worklist-panel{border:0;padding:0}}

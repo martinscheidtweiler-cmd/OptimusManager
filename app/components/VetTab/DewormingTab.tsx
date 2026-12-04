@@ -530,28 +530,7 @@ export default function DewormingTab({ onBack, initialHorseId }: Props) {
         </div>
       </div>
 
-      <div className="deworm-stats">
-        <div className="deworm-stat-card">
-          <span className="deworm-stat-label">Active horses</span>
-          <strong>{stats.total}</strong>
-        </div>
-
-        <div className="deworm-stat-card urgent">
-          <span className="deworm-stat-label">Overdue</span>
-          <strong>{stats.overdue}</strong>
-        </div>
-
-        <div className="deworm-stat-card warning">
-          <span className="deworm-stat-label">Due soon</span>
-          <strong>{stats.dueSoon}</strong>
-        </div>
-
-        <div className="deworm-stat-card neutral">
-          <span className="deworm-stat-label">Missing</span>
-          <strong>{stats.missing}</strong>
-        </div>
-      </div>
-
+      <div className="deworm-stats vm-preventive-stats">{[{label:'Due soon',n:stats.dueSoon,filter:'done-soon' as FilterType},{label:'Overdue',n:stats.overdue,filter:'urgent' as FilterType},{label:'Missing records',n:stats.missing,filter:'missing' as FilterType},{label:'Active horses',n:stats.total,filter:'all' as FilterType}].map(m=><button type="button" key={m.label} className="deworm-stat-card" onClick={()=>setFilter(m.filter)}><strong>{loading?'—':m.n}</strong><span className="deworm-stat-label">{m.label}</span><span className="vm-preventive-arrow">›</span></button>)}</div>
       {loadError && <div className="care-alert" role="alert"><span>{loadError}</span><button type="button" onClick={() => void loadData()}>Try again</button></div>}
 
       <div className="deworm-toolbar">
@@ -600,7 +579,7 @@ export default function DewormingTab({ onBack, initialHorseId }: Props) {
         </div>
       )}
 
-      <div className="deworm-table-wrap">
+      <div className="vm-preventive-grid"><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>{filter==='all'?'All horses':filter==='urgent'?'Overdue deworming':filter==='done-soon'?'Due soon':'Filtered horses'}</h3><p>Recorded treatment dates and next due dates.</p></div></div><div className="deworm-table-wrap">
         <div className="deworm-table deworm-list">
           <div className="deworm-row deworm-head deworm-list-head">
             <div>Horse</div>
@@ -780,6 +759,7 @@ export default function DewormingTab({ onBack, initialHorseId }: Props) {
           )}
         </div>
       </div>
+</section><aside className="vm-preventive-side"><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>Deworming follow-up</h3><p>Based on recorded due dates.</p></div></div><div className="vm-dash-list"><button onClick={()=>setFilter('urgent')}><span><b>Overdue</b><small>Review recorded dates</small></span><strong>{stats.overdue}</strong> →</button><button onClick={()=>setFilter('done-soon')}><span><b>Due soon</b><small>Within {DUE_SOON_DAYS} days</small></span><strong>{stats.dueSoon}</strong> →</button><button onClick={()=>setFilter('missing')}><span><b>Missing records</b></span><strong>{stats.missing}</strong> →</button></div></section><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>Recent registrations</h3><p>Latest recorded administrations.</p></div><button onClick={()=>setShowAllHistory(true)}>History</button></div><div className="vm-dash-list">{allHistoryRecords.slice(0,5).map(r=><button key={r.id} onClick={()=>{setFilter('all');setSearch('');toggleHorseHistory(r.horse_id)}}><span><b>{horses.find(h=>h.id===r.horse_id)?.name||'Horse'}</b><small>{r.product_name||'Deworming'} · {formatDate(r.administered_on)}</small></span> →</button>)}</div></section></aside></div>
     </div>
   )
 }

@@ -2,3 +2,17 @@
 @media(max-width:740px){.page,.xrayPage,.labPage{padding:17px 12px 34px}.topbar,.xrayTopbar,.labTopbar{align-items:flex-start;flex-direction:column}.formGrid,.grid,.xrayFormGrid,.sampleList,.labPage .statsGrid{grid-template-columns:1fr}.xrayLayout{grid-template-columns:1fr}.xrayHorseList{grid-template-columns:repeat(2,minmax(0,1fr))}.formFull,.xrayFull{grid-column:auto}.modalOverlay{padding:8px}}
 
 .filterSelect{min-height:38px;border:1px solid #e2e2e2;border-radius:7px;padding:0 10px;background:#ffffff;color:#333333;font:inherit;font-size:12px}.sampleDate{color:#7e7e7e;font-size:11px}
+
+.labPage{width:100%;max-width:none;padding:0;margin:0;color:#18191b}
+.labTopbar{align-items:center;margin-bottom:20px}
+.labTopbar h2{font-size:23px;font-weight:800;letter-spacing:-.035em}
+.labTopbar .labKicker{display:none}
+.labPage .statsGrid{gap:12px;margin-bottom:20px}
+.labPage .statCardSuccess,.labPage .statCardWarning,.labPage .statCardDanger{border:1px solid #e3e3e5;background:#f5f5f6;border-radius:12px;padding:16px}
+.labPage .labCard,.labPage .formCard,.labPage .sampleCard{box-shadow:none;border:1px solid #e3e3e5;background:#fff;border-radius:12px;padding:18px}
+.labPage .sampleList{grid-template-columns:1fr;gap:12px}
+.labPage .statusDone{background:#e5f1e7;color:#24683a}
+.labPage .statusPartial{background:#fff3df;color:#855310}
+.labPage .statusWaiting{background:#f0f0f1;color:#555}
+.labPage .saveButton,.labPage .addButton{background:#202124;color:#fff;border-color:#202124;border-radius:8px}
+@media(max-width:740px){.labTopbar{align-items:flex-start}.labPage .sampleCard{padding:12px}}

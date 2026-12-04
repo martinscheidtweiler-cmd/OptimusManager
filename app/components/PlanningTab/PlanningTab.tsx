@@ -97,7 +97,7 @@ type ActiveDrag =
   | DragDayAssignmentData
   | null
 
-const STAFF_RIDER_NAMES = ['Terry', 'Lenne', 'Alessia', 'Lot', 'Zanna']
+const STAFF_RIDER_NAMES = ['Terry', 'Lenne', 'Alessia', 'Lot', 'Nette']
 const RIDE_TYPES: RideType[] = ['Flatwork', 'Showjumping', 'Lunging']
 const DEFAULT_RIDE_MINUTES = 40
 const CHANGE_MINUTES = 10
@@ -108,7 +108,7 @@ function getColor(name: string) {
   if (key === 'lenne') return 'lenne'
   if (key === 'alessia') return 'alessia'
   if (key === 'lot') return 'rider1'
-  if (key === 'zanna') return 'rider2'
+  if (key === 'nette' || key === 'zanna') return 'rider2'
   return 'rider1'
 }
 
@@ -460,7 +460,7 @@ export default function PlanningTab() {
         { id: 'Lenne', name: 'Lenne', color: 'lenne' },
         { id: 'Alessia', name: 'Alessia', color: 'alessia' },
         { id: 'Lot', name: 'Lot', color: 'rider1' },
-        { id: 'Zanna', name: 'Zanna', color: 'rider2' },
+        { id: 'Nette', name: 'Nette', color: 'rider2' },
         { id: 'NO RIDER', name: 'NO RIDER', color: 'norider', isNoRider: true },
       ])
       return
@@ -478,6 +478,7 @@ export default function PlanningTab() {
 
     setRiders([
       ...mappedStaff,
+      ...(!mappedStaff.some(r => r.id === 'Nette') ? [{ id: 'Nette', name: 'Nette', color: 'rider2' }] : []),
       { id: 'NO RIDER', name: 'NO RIDER', color: 'norider', isNoRider: true },
     ])
   }

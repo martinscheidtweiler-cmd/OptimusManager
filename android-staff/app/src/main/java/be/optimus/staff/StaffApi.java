@@ -110,6 +110,31 @@ final class StaffApi {
         }
     }
 
+    static JSONObject planned(Context context, String code, String action, long worker, String task) throws Exception {
+        JSONObject config = getConfig(context);
+        String url = config.getString("url").replaceAll("/+$", "");
+        String apiKey = config.optString("publishableKey", config.optString("anonKey", ""));
+        JSONObject body = new JSONObject();
+        body.put("p_code", code);
+        body.put("p_action", action);
+        body.put("p_worker", worker);
+        body.put("p_task", task == null ? JSONObject.NULL : task);
+        HttpURLConnection c = (HttpURLConnection) new URL(url + "/rest/v1/rpc/staff_plan_device").openConnection();
+        c.setConnectTimeout(12000);
+        c.setReadTimeout(15000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+        c.setRequestProperty("apikey", apiKey);
+        try {
+            try (OutputStream out = c.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            int status = c.getResponseCode();
+            String response = read(status >= 200 && status < 300 ? c.getInputStream() : c.getErrorStream());
+            if (status < 200 || status >= 300) throw new Exception(errorText(response, status));
+            return new JSONObject(response);
+        } finally { c.disconnect(); }
+    }
+
     private static String errorText(String body, int status) {
         try {
             JSONObject json = new JSONObject(body);

@@ -55,12 +55,20 @@ public class MainActivity extends Activity {
     private TextView timerView;
     private TextView gpsStatusView;
     private String timerStart;
+    private boolean planMode = true, planBusy = false, planOnline = false, planForeground = false;
+    private Long planWorker;
+    private JSONArray planTasks = new JSONArray();
+    private String planError = "";
+    private long planGeneration, planLastPoll, planServerOffset;
+    private final java.util.List<Runnable> planClocks = new java.util.ArrayList<>();
     private volatile long lastServerSync;
 
     private final Runnable timerTick = new Runnable() {
         @Override public void run() {
             if (!isFinishing() && timerView != null && timerStart != null) timerView.setText(elapsed(timerStart));
             updateGpsStatus();
+            if (planMode && planForeground && planWorker != null && pairingCode != null && !planBusy && System.currentTimeMillis() - planLastPoll >= 5000) loadPlan("load", null);
+            if (planMode) for (Runnable update : planClocks) update.run();
             main.postDelayed(this, 1000);
         }
     };
@@ -278,6 +286,8 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
+        planClocks.clear();
+        timerView = null; timerStart = null; gpsStatusView = null;
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         root = new LinearLayout(this);
@@ -322,10 +332,100 @@ public class MainActivity extends Activity {
             synchronize.setOnClickListener(v -> requestState("load", null, pairingCode, false));
             root.addView(synchronize, params(-1, dp(44)));
         }
+        if (planMode) { renderPlanned(); return; }
+        Button planned = button("My planned tasks  ›");
+        planned.setOnClickListener(v -> { planMode = true; planWorker = shift == null ? null : shift.optLong("worker_id"); planGeneration++; planTasks = new JSONArray(); planOnline = false; planBusy = false; render(); if (planWorker != null) loadPlan("load", null); });
+        root.addView(planned, params(-1, dp(54)));
         if (shift == null) { renderWorkerSelection(); return; }
         renderWorkday(shift);
     }
 
+    private String planText(String en, String nl, String pt, String ro, String fr) {
+        switch(language) { case "nl": return nl; case "pt": return pt; case "ro": return ro; case "fr": return fr; default: return en; }
+    }
+    private long planSeconds(String start) {
+        try { return Math.max(0, (System.currentTimeMillis() + planServerOffset - java.time.OffsetDateTime.parse(start).toInstant().toEpochMilli()) / 1000); }
+        catch (Exception ex) { try { return Math.max(0, (System.currentTimeMillis() + planServerOffset - Instant.parse(start).toEpochMilli()) / 1000); } catch (Exception ignored) { return 0; } }
+    }
+    private void loadPlan(String action, String task) {
+        if (planBusy || planWorker == null || pairingCode == null || !planMode) return;
+        final long worker = planWorker, generation = planGeneration;
+        final String code = pairingCode;
+        planBusy = true; planLastPoll = System.currentTimeMillis();
+        if (!"load".equals(action)) render();
+        io.execute(() -> {
+            try {
+                JSONObject result = StaffApi.planned(this, code, action, worker, task);
+                main.post(() -> {
+                    if (generation != planGeneration || !planMode || isFinishing()) return;
+                    planBusy = false;
+                    boolean wasOnline = planOnline; planOnline = true;
+                    JSONArray incoming = result.optJSONArray("tasks");
+                    if (incoming == null) incoming = new JSONArray();
+                    boolean changed = !incoming.toString().equals(planTasks.toString());
+                    planTasks = incoming;
+                    try { planServerOffset = java.time.OffsetDateTime.parse(result.getString("server_time")).toInstant().toEpochMilli() - System.currentTimeMillis(); } catch (Exception ignored) {}
+                    planError = "";
+                    if (changed || !wasOnline || !"load".equals(action)) render();
+                });
+            } catch (Exception ex) {
+                main.post(() -> {
+                    if (generation != planGeneration || !planMode || isFinishing()) return;
+                    planBusy = false; planOnline = false; planError = ex.getMessage() == null ? "Connection unavailable" : ex.getMessage(); render();
+                });
+            }
+        });
+    }
+    private void renderPlanned() {
+        if (planWorker == null) {
+            root.addView(label(planText("Who are you?", "Wie ben je?", "Quem és?", "Cine ești?", "Qui es-tu ?"), 25, true), params(-1, dp(58)));
+            JSONArray workers = state == null ? null : state.optJSONArray("workers");
+            for (int i = 0; workers != null && i < workers.length(); i++) {
+                JSONObject w = workers.optJSONObject(i); if (w == null) continue;
+                long id = w.optLong("id");
+                Button b = button(w.optString("name") + "  ›");
+                b.setOnClickListener(v -> { planWorker = id; planGeneration++; planTasks = new JSONArray(); planOnline = false; planBusy = false; planError = ""; render(); loadPlan("load", null); });
+                root.addView(b, params(-1, dp(64)));
+            }
+        } else {
+            root.addView(label(workerName(planWorker) + " · " + planText("My tasks","Mijn taken","As minhas tarefas","Sarcinile mele","Mes tâches"), 23, true), params(-1, dp(58)));
+            Button switcher = button(planText("Switch employee","Andere medewerker","Mudar funcionário","Schimbă angajatul","Changer de personne"));
+            switcher.setOnClickListener(v -> { planGeneration++; planWorker = null; planBusy = false; planTasks = new JSONArray(); planError = ""; render(); });
+            root.addView(switcher, params(-1, dp(46)));
+            if (!planOnline) root.addView(label(planError.isEmpty() ? "Connecting…" : planError, 14, false), params(-1, -2));
+            if (planOnline && planTasks.length() == 0) root.addView(label(planText("No tasks published for today.","Geen taken gepubliceerd voor vandaag.","Sem tarefas publicadas para hoje.","Nicio sarcină publicată astăzi.","Aucune tâche publiée pour aujourd’hui."), 16, false), params(-1, dp(60)));
+            boolean active = false;
+            for (int i=0;i<planTasks.length();i++) { JSONObject t=planTasks.optJSONObject(i); if(t!=null&&!t.isNull("started_at")) active=true; }
+            for (int i=0;i<planTasks.length();i++) {
+                JSONObject t=planTasks.optJSONObject(i); if(t==null) continue;
+                final String id=t.optString("id");
+                LinearLayout card=panel();
+                card.addView(label(t.optString("title"),20,true),params(-1,dp(45)));
+                card.addView(label(t.optString("location")+" · "+t.optInt("planned_minutes")+" min",14,false),params(-1,dp(34)));
+                if(!t.optString("instructions").isEmpty())card.addView(label(t.optString("instructions"),14,false),params(-1,-2));
+                JSONArray colleagues=t.optJSONArray("colleagues"); if(colleagues!=null&&colleagues.length()>0)card.addView(label("👥 "+colleagues.toString().replace("[","").replace("]","").replace("\"",""),14,false),params(-1,-2));
+                JSONArray horses=t.optJSONArray("horses"); if(horses!=null&&horses.length()>0)card.addView(label("🐴 "+horses.toString().replace("[","").replace("]","").replace("\"",""),14,false),params(-1,-2));
+                if(!t.isNull("completed_at")){card.addView(label("✓ "+planText("Completed","Afgewerkt","Concluído","Finalizat","Terminé"),16,true),params(-1,dp(45)));}
+                else if(!t.isNull("started_at")){
+                    String start=t.optString("started_at");
+                    TextView clock=label("",32,true); card.addView(clock,params(-1,dp(55)));
+                    Button stop=button("STOP");Button pause=button(planText("PAUSE","PAUZE","PAUSA","PAUZĂ","PAUSE"));
+                    stop.setOnClickListener(v->loadPlan("stop",id));pause.setOnClickListener(v->loadPlan("pause",id));
+                    card.addView(stop,params(-1,dp(62)));card.addView(pause,params(-1,dp(46)));
+                    Runnable update=()->{long sec=planSeconds(start);clock.setText(String.format(Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60));stop.setText(planText("STOP","STOP","PARAR","STOP","ARRÊTER")+(sec<60?" · "+(60-sec)+"s":""));stop.setEnabled(planOnline&&!planBusy&&sec>=60);pause.setEnabled(planOnline&&!planBusy&&sec>=60);};planClocks.add(update);update.run();
+                } else {
+                    final boolean timed=t.optBoolean("timed",true);
+                    Button begin=button(timed?planText("START","START","INICIAR","START","DÉMARRER"):planText("DONE","KLAAR","CONCLUÍDO","GATA","TERMINÉ"));
+                    begin.setEnabled(planOnline&&!planBusy&&(!timed||!active));
+                    begin.setOnClickListener(v->loadPlan(timed?"start":"done",id));card.addView(begin,params(-1,dp(64)));
+                }
+                root.addView(card,params(-1,-2));
+            }
+        }
+        Button legacy = button(planText("Existing workday · GPS · contacts","Bestaande werkdag · GPS · contacten","Jornada de trabalho · GPS · contactos","Zi de lucru · GPS · contacte","Journée de travail · GPS · contacts"));
+        legacy.setOnClickListener(v -> {planGeneration++;planMode=false;planBusy=false;render();});
+        root.addView(legacy, params(-1, dp(58)));
+    }
     private void renderPairing() {
         root.addView(label(tr("Werktelefoon koppelen", "Pair work phone", "Associer le téléphone"), 19, true), params(-1, dp(52)));
         root.addView(label(tr("Maak een eenmalige koppelcode in Optimus Manager → Personeel → Beheer.", "Create a one-time pairing code in Optimus Manager → Staff → Manage.", "Créez un code de jumelage unique dans Optimus Manager → Personnel → Gestion."), 14, false));
@@ -560,7 +660,7 @@ public class MainActivity extends Activity {
     }
 
     private void cycleLanguage() {
-        language = "nl".equals(language) ? "en" : "en".equals(language) ? "fr" : "nl";
+        language = "nl".equals(language) ? "en" : "en".equals(language) ? "pt" : "pt".equals(language) ? "ro" : "ro".equals(language) ? "fr" : "nl";
         getSharedPreferences("optimus_preferences", MODE_PRIVATE).edit().putString("language", language).apply();
         render();
     }
@@ -622,9 +722,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        planForeground = true;
         enforceManagedKiosk();
         if (state != null && pairingCode != null && !busy) requestState("load", null, pairingCode, false);
     }
+
+    @Override protected void onPause() { planForeground = false; super.onPause(); }
 
     private void enforceManagedKiosk() {
         if (!isDeviceOwner() || inLockTask()) return;

@@ -9,6 +9,7 @@ type Batch={id:string;medicine_id:string;medicine_name:string;lot_number:string|
 type Entry={id:string;entry_type:'issuance'|'usage';medicine_name:string;entry_date:string;quantity:number;lot_number:string|null;notes:string|null}
 type Threshold={medicine_id:string;minimum_quantity:number}
 type Horse={id:string;name:string}
+const errorText=(e:unknown)=>e instanceof Error?e.message:typeof e==='object'&&e!==null&&'message'in e?String(e.message):String(e)
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 export default function StockTab(){
  const [panel,setPanel]=useState<''|'consume'|'receive'|'threshold'|'product'>('')
@@ -36,8 +37,7 @@ export default function StockTab(){
   if(m.error)throw m.error
   if(s.error)throw s.error
   if(b.error)throw b.error
-  if(t.error)throw t.error
-  if(e.error)throw e.error
+  if(t.error||e.error)setError([t.error&&'Stock thresholds: '+errorText(t.error),e.error&&'Movement history: '+errorText(e.error)].filter(Boolean).join(' · '))
   if(h.error)throw h.error
   setMedicines((m.data||[]) as Medicine[])
   setStock((s.data||[]) as Stock[])
@@ -46,7 +46,7 @@ export default function StockTab(){
   setThresholds((t.data||[]) as Threshold[])
   setHorses((h.data||[]) as Horse[])
  },[])
- useEffect(()=>{let live=true;void load().catch(e=>{if(live)setError(e instanceof Error?e.message:String(e))}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[load])
+ useEffect(()=>{let live=true;void load().catch(e=>{if(live)setError(errorText(e))}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[load])
  async function admin(){
   const {data:profile,error:profileError}=await supabase.rpc('optimus_task_my_profile')
   if(profileError||!profile?.active||profile.role!=='admin')throw new Error('Een actief beheerdersaccount is vereist.')
@@ -54,7 +54,7 @@ export default function StockTab(){
  async function attempt(work:()=>Promise<void>){
   if(busy)return
   setBusy(true);setError('');setMessage('')
-  try{await admin();await work();await load();setPanel('')}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
+  try{await admin();await work();await load();setPanel('')}catch(e){setError(errorText(e))}finally{setBusy(false)}
  }
  function validQuantity(value:string){
   const n=Number(value)
@@ -121,7 +121,7 @@ export default function StockTab(){
  const limits=useMemo(()=>new Map(thresholds.map(x=>[x.medicine_id,Number(x.minimum_quantity)])),[thresholds])
  const availableBatches=batches.filter(x=>Number(x.remaining_quantity)>0)
 
- const horizon=new Date();horizon.setDate(horizon.getDate()+30)
+ const horizon=new Date();horizon.setDate(horizon.getDate()+90)
  const soonDate=String(horizon.getFullYear())+'-'+String(horizon.getMonth()+1).padStart(2,'0')+'-'+String(horizon.getDate()).padStart(2,'0')
  const expired=availableBatches.filter(b=>b.expiry_date&&b.expiry_date<today())
  const soon=availableBatches.filter(b=>b.expiry_date&&b.expiry_date>=today()&&b.expiry_date<=soonDate)
@@ -140,13 +140,14 @@ export default function StockTab(){
  <header className="stock-heading"><div><span>OPTIMUS · INVENTORY</span><h1>Medicine stock</h1><p>Manage stock, batch expiry dates and recorded movements.</p></div><div className="stock-tools"><button onClick={()=>show('product')}>+ Product</button><button onClick={()=>{setReceivedId('');show('receive')}}>+ Delivery</button><button className="stock-primary" onClick={()=>openUse('','use')}>Register use / disposal</button></div></header>
  {error&&<p role="alert" className="stock-error">{error}</p>}{message&&<p role="status" className="stock-success">{message}</p>}
  <div className="stock-kpis stock-kpis-v2">
- {([{key:'all',count:medicines.length,label:'Products'},{key:'expired',count:expired.length,label:'Expired batches'},{key:'soon',count:soon.length,label:'Expiring within 30 days'},{key:'low',count:lowUsable.length,label:'Low stock'}]).map(k=><button key={k.key} aria-pressed={filter===k.key&&view==='stock'} className={'stock-stat '+(filter===k.key&&view==='stock'?'selected ':'')+(k.key==='expired'&&k.count?'danger':k.key==='soon'&&k.count?'amber':'')} onClick={()=>{setView('stock');setFilter(k.key)}}><strong>{loading?'—':k.count}</strong><span>{k.label}</span></button>)}
+ {([{key:'all',count:medicines.length,label:'Products'},{key:'expired',count:expired.length,label:'Expired batches'},{key:'soon',count:soon.length,label:'Expiring within 90 days'},{key:'low',count:lowUsable.length,label:'Low stock'}]).map(k=><button key={k.key} aria-pressed={filter===k.key&&view==='stock'} className={'stock-stat '+(filter===k.key&&view==='stock'?'selected ':'')+(k.key==='expired'&&k.count?'danger':k.key==='soon'&&k.count?'amber':'')} onClick={()=>{setView('stock');setFilter(k.key)}}><strong>{loading?'—':k.count}</strong><span>{k.label}</span></button>)}
  </div>
- <div className="stock-card stock-table-card">
+ <div className="stock-dashboard-grid"><div className="stock-card stock-table-card"><h2>{view==='stock'?'Inventory':'Movement history'}</h2>
  <div className="stock-view-tabs"><button className={view==='stock'?'selected':''} onClick={()=>{setView('stock');setQuery('')}}>Inventory</button><button className={view==='history'?'selected':''} onClick={()=>{setView('history');setQuery('')}}>Movement history</button></div>
- <div className="stock-toolbar"><input aria-label="Search stock" placeholder="Search product, substance or lot…" value={query} onChange={e=>setQuery(e.target.value)}/>{view==='stock'&&<select aria-label="Filter inventory" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All products</option><option value="expired">Expired batches</option><option value="soon">Expiring in 30 days</option><option value="low">Low stock</option><option value="empty">No usable stock</option><option value="unknown">Unknown expiry</option></select>}<button onClick={()=>{setError('');void load().catch(e=>setError(e.message||String(e)))}}>Refresh</button></div>
+ <div className="stock-toolbar"><input aria-label="Search stock" placeholder="Search product, substance or lot…" value={query} onChange={e=>setQuery(e.target.value)}/>{view==='stock'&&<select aria-label="Filter inventory" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All products</option><option value="expired">Expired batches</option><option value="soon">Expiring in 90 days</option><option value="low">Low stock</option><option value="empty">No usable stock</option><option value="unknown">Unknown expiry</option></select>}<button onClick={()=>{setError('');void load().catch(e=>setError(e.message||String(e)))}}>Refresh</button></div>
  {loading?<p className="stock-empty">Loading…</p>:view==='stock'?<><p className="stock-count">{filtered.length} of {stock.length} products · {availableBatches.length} batches with stock</p><div className="stock-scroll"><table><thead><tr><th>Product</th><th>Category</th><th>In stock</th><th>Not expired</th><th>Next expiry</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map(item=><StockProductRow key={item.id} item={item} expanded={expanded===item.id} onExpand={()=>setExpanded(expanded===item.id?'':item.id)} format={format} today={today()} soonDate={soonDate} minimum={limits.get(item.id)} onUse={openUse} onReceive={()=>{setReceivedId(item.id);show('receive')}} onMinimum={()=>{setThresholdId(item.id);setMinimum(String(limits.get(item.id)??0));show('threshold')}} />)}</tbody></table>{!filtered.length&&<p className="stock-empty">No matching products.</p>}</div></>:<><p className="stock-count">Latest 100 register entries</p><div className="stock-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Movement</th><th>Quantity</th><th>Lot</th><th>Notes</th></tr></thead><tbody>{entries.filter(e=>[e.medicine_name,e.lot_number,e.notes,e.entry_date].join(' ').toLowerCase().includes(query.toLowerCase())).map(e=><tr key={e.entry_type+'-'+e.id}><td>{format(e.entry_date)}</td><td><strong>{e.medicine_name}</strong></td><td>{e.entry_type==='usage'?'Outgoing':'Incoming'}</td><td>{e.entry_type==='usage'?'−':'+'}{e.quantity}</td><td>{e.lot_number||'—'}</td><td>{e.notes||'—'}</td></tr>)}</tbody></table></div></>}
  </div>
+<aside className="stock-dashboard-side"><section className="stock-card"><h2>Low stock ({lowUsable.length})</h2>{lowUsable.slice(0,6).map(r=><div className="stock-summary-row" key={r.id}><b>{r.name}</b><span>{r.usable} / {limits.get(r.id)}</span><button onClick={()=>{setReceivedId(r.id);show('receive')}}>Delivery</button></div>)}{!lowUsable.length&&<p>No low-stock products with configured minimums.</p>}</section><section className="stock-card"><h2>Expiry dates</h2>{[...expired,...soon].slice(0,6).map(b=><div key={b.id} className="stock-summary-row"><b>{b.medicine_name}</b><span>{format(b.expiry_date)}</span><button onClick={()=>{setView('stock');setFilter(b.expiry_date&&b.expiry_date<today()?'expired':'soon');setQuery(b.medicine_name);setExpanded(b.medicine_id)}}>Open</button></div>)}{!expired.length&&!soon.length&&<p>No known expiry alerts.</p>}</section></aside></div><section className="stock-card"><h2>Recent movements</h2>{entries.slice(0,5).map(e=><div className="stock-summary-row" key={e.entry_type+e.id}><span>{format(e.entry_date)}</span><b>{e.medicine_name}</b><span>{e.entry_type==='usage'?'−':'+'}{e.quantity}</span><small>{e.notes||''}</small></div>)}<button onClick={()=>{setView('history');setQuery('')}}>View history →</button></section>
  {panel&&<div className="stock-overlay" onClick={()=>{if(!busy)setPanel('')}}><div className="stock-dialog" role="dialog" aria-modal="true" aria-label="Stock action" onClick={e=>e.stopPropagation()}><button className="stock-close" aria-label="Close" disabled={busy} onClick={()=>setPanel('')}>×</button>{error&&<p role="alert" className="stock-error">{error}</p>}
      {panel==='consume'&&<form className="stock-card" onSubmit={e=>consume(e)}><h2>Gebruik of afvoer</h2>
      <div className="stock-direction"><button type="button" className={action==='use'?'active':''} onClick={()=>{setAction('use');setBatchId('')}}>Gebruikt</button><button type="button" className={action==='dispose'?'active':''} onClick={()=>{setAction('dispose');setBatchId('')}}>Afgevoerd</button></div>

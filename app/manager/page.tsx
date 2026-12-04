@@ -108,7 +108,7 @@ export default function ManagerModules(){
 
  function renderModule(){
   switch(active){
-   case 'Today':return <TodayTab/>
+   case 'Today':return <TodayTab key={moveVersion} onNavigate={selectTab} onMove={()=>setMove({})} onCare={openHorseCare}/>
    case 'Horses':return <HorsesTab key={moveVersion} onVetQuickAction={openHorseCare} onMoveHorse={id=>setMove({horseId:id})}/>
    case 'Vet':return <VetTab key={vetKey} initialRequest={vetRequest}/>
    case 'Place':return <PlaceTab key={moveVersion} onMove={()=>setMove({})}/>

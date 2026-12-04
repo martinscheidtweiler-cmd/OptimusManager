@@ -131,3 +131,43 @@
 @media(min-width:1500px){.os-approved-planning .os-timeline-layout{grid-template-columns:minmax(0,1fr) 305px}.os-approved-planning .os-block-heading strong{font-size:14px}}
 @media(max-width:1100px){.os-approved-planning .os-timeline-layout{grid-template-columns:minmax(0,1fr) 240px;gap:10px}.os-approved-planning .os-plan-metrics{gap:10px}}
 @media(max-width:760px){.os-approved-planning .os-timeline-layout{grid-template-columns:1fr}.os-approved-planning .os-days{display:flex;overflow:auto;flex-wrap:nowrap}.os-approved-planning .os-days button{white-space:nowrap}.os-plan-side{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+
+/* Compact task list, independent of task duration */
+.os-plan-view-switch{display:flex;gap:3px;padding:3px;border:1px solid #dfe1e4;background:#eaeaec;border-radius:9px}
+.os-approved-planning .os-plan-view-switch button{min-height:31px;padding:5px 12px;border:0;border-radius:6px;white-space:nowrap;font-size:12px}
+.os-list-scroll{overflow:auto;min-width:0;padding-bottom:8px}
+.os-list-board{display:grid;gap:10px;align-items:start;min-width:100%}
+.os-list-worker{border:1px solid #dfe1e4;background:#f1f2f3;border-radius:12px;min-width:0;overflow:hidden}
+.os-list-worker>header{display:flex;align-items:center;gap:10px;background:white;padding:13px 10px 10px}
+.os-list-worker>header h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em}
+.os-list-worker>header small{font-size:11px;color:#56585b}
+.os-list-load{background:white;border-bottom:1px solid #e0e1e3;padding:0 12px 12px;font-size:11px;color:#777}
+.os-list-load>b{color:#18191b;font-size:15px;margin-right:4px}
+.os-list-load>small{float:right;padding-top:4px}
+.os-list-meter{height:5px;background:#e7e8ea;border-radius:4px;margin-top:8px;overflow:hidden}
+.os-list-meter i{display:block;height:100%;border-radius:4px}
+.os-list-cards{display:grid;gap:8px;padding:10px 8px;min-width:0}
+.os-list-task{display:flex;flex-direction:column;justify-content:space-between;gap:6px;height:112px;min-height:112px;position:relative;padding:9px 10px;border:1px solid #dedfe2;border-left:4px solid #9ca3af;border-radius:8px;background:#fff;cursor:grab;outline-offset:2px;box-shadow:0 1px 2px #00000005}
+.os-list-task:hover{border-color:#96999e;box-shadow:0 2px 6px #00000009}
+.os-list-task.done{background:#e5f4e8;border-color:#a6d2b0}
+.os-list-task.overdue{background:#fce5e5;border-color:#efb8b8}
+.os-list-task-top{display:flex;gap:6px;align-items:center;font-size:12px}
+.os-list-index{color:#8b8d90;font-size:10px;font-weight:700}
+.os-list-duration{margin-left:auto;background:#f0f1f3;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700;white-space:nowrap}
+.os-list-task-title{display:flex;align-items:center;gap:7px;min-width:0}
+.os-list-task-title strong{font-size:14px;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.os-list-task-title svg{width:17px;height:17px}
+.os-list-task-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#515459;font-size:11px}
+.os-list-task-bottom>span:first-child{font-weight:700}
+.os-list-task-bottom>span:last-child{white-space:nowrap}
+.os-list-break-note{display:block;color:#9a4f15;font-size:10px;font-weight:650;line-height:1.1}
+.os-list-lunch{display:flex;gap:9px;align-items:center;border:1px solid #cdd0d3;background:#e3e5e7;padding:10px;border-radius:8px;min-height:58px;color:#242629}
+.os-list-lunch>div{flex:1}
+.os-list-lunch b,.os-list-lunch small{display:block}
+.os-list-lunch b{font-size:12px}
+.os-list-lunch small{font-size:11px}
+.os-list-empty{color:#777;text-align:center;padding:15px 3px;font-size:12px}
+.os-list-drop{margin:0 8px 10px;padding:10px;text-align:center;border:1px dashed #c9cbd0;border-radius:7px;color:#888;font-size:11px;min-height:38px}
+.os-list-drop.ready{background:#fff;border-color:#777}
+.os-list-drop button{width:100%;font-size:11px}
+@media(min-width:1450px){.os-list-board{gap:12px}.os-list-task-title strong{font-size:15px}.os-list-worker>header h3{font-size:17px}}

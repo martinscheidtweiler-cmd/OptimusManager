@@ -13,7 +13,7 @@ import PlaceTab from '@/app/components/PlaceTab/PlaceTab'
 import FarrierTab from '@/app/components/FarrierTab/FarrierTab'
 
 import StableBoard from '@/app/components/StableBoard/StableBoard'
-import StaffDashboard from '@/app/components/StaffDashboard/StaffDashboard'
+import StaffManagement from '@/app/components/StaffDashboard/StaffManagement'
 import './desktop.css'
 
 type Module = 'Today'|'Horses'|'Vet'|'Place'|'Earth'|'Farrier'|'Stock'|'Staff'|'Planning'
@@ -115,7 +115,7 @@ export default function ManagerModules(){
    case 'Earth':return <EarthTab key={moveVersion}/>
    case 'Farrier':return <FarrierTab key={farrierKey} initialHorseId={farrierInitialHorseId || undefined}/>
    case 'Stock':return <VetTab initialSection="Medicine stock"/>
-   case 'Staff':return <StaffDashboard/>
+   case 'Staff':return <StaffManagement/>
    case 'Planning':return <StableBoard/>
   }
  }

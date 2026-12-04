@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import styles from './HorsesTab.module.css'
 import {WalkerHorseProfile} from '../Walker/Walker'
@@ -155,17 +155,6 @@ export default function HorsesTab({
   const [farrierHistory, setFarrierHistory] = useState<FarrierVisit[]>([])
   const [farrierHistoryLoading, setFarrierHistoryLoading] = useState(false)
 
-  const [historyOpen, setHistoryOpen] = useState<{
-    flu_tetanus: boolean
-    rhino: boolean
-    deworming: boolean
-    farrier: boolean
-  }>({
-    flu_tetanus: false,
-    rhino: false,
-    deworming: false,
-    farrier: false,
-  })
 
   const loadHorses = async () => {
     setLoading(true)
@@ -399,12 +388,6 @@ export default function HorsesTab({
     setNoteEditing(false)
     setNoteFeedback('')
     setShowAllActivity(false)
-    setHistoryOpen({
-      flu_tetanus: false,
-      rhino: false,
-      deworming: false,
-      farrier: false,
-    })
     setFarrierHistory([])
 
     await Promise.all([
@@ -421,12 +404,6 @@ export default function HorsesTab({
     setVaccinations([])
     setDewormingRecords([])
     setFarrierHistory([])
-    setHistoryOpen({
-      flu_tetanus: false,
-      rhino: false,
-      deworming: false,
-      farrier: false,
-    })
   }
 
   const formatDate = (value: string | null) => {
@@ -486,7 +463,7 @@ export default function HorsesTab({
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const due = new Date(`${dueDate.slice(0, 10)}T12:00:00`)
-    const daysLeft = Math.ceil((due.getTime() - today.getTime()) / 86_400_000)
+    const daysLeft = Math.round((Date.UTC(due.getFullYear(),due.getMonth(),due.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86_400_000)
     if (daysLeft < 0) return { label: 'Overdue', tone: styles.statusOverdue }
     if (daysLeft <= 30) return { label: 'Due soon', tone: styles.statusDueSoon }
     return { label: 'Scheduled', tone: styles.statusScheduled }
@@ -563,25 +540,6 @@ export default function HorsesTab({
     return '—'
   }
 
-  const toggleFarrierHistory = async () => {
-    if (!selectedHorse) return
-
-    if (historyOpen.farrier) {
-      setHistoryOpen((prev) => ({
-        ...prev,
-        farrier: false,
-      }))
-      return
-    }
-
-    setHistoryOpen((prev) => ({
-      ...prev,
-      farrier: true,
-    }))
-
-    await loadFarrierHistory(selectedHorse.id)
-  }
-
   if (selectedHorse) {
     const careRows = [
       { id: 'flu_tetanus', historyKey: 'flu_tetanus' as const, label: 'Flu + tetanus', last: latestFlu?.administered_on || null, due: latestFlu?.next_due_on || null, menu: 'Vaccinations' as const, vaccineType: 'flu_tetanus' as const, history: fluVaccinations.map((item) => ({ id: item.id, date: item.administered_on, due: item.next_due_on, detail: item.product_name || 'Product not specified', notes: item.notes })) },
@@ -600,8 +558,17 @@ export default function HorsesTab({
     ].filter((item): item is { id: string; date: string; title: string; detail: string } => Boolean(item.date))
       .sort((a, b) => b.date.localeCompare(a.date))
 
+    const todayDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+    const alerts: {id:string;title:string;detail:string;tab:string;urgent:boolean}[]=[]
+    for(const row of careRows){if((row.menu==='Vaccinations'&&vaccinationsLoading)||(row.menu==='Deworming'&&dewormingLoading)||(row.menu==='Farrier'&&farrierHistoryLoading))continue;const status=getCareStatus(row.due);if(status.label==='Overdue'||status.label==='Due soon')alerts.push({id:row.id,title:row.label+' · '+status.label,detail:formatDate(row.due),tab:row.menu,urgent:status.label==='Overdue'})}
+    if(!medicalLoading&&!medicalError){
+      const open=medical.cases.filter(x=>!x.is_done);if(open.length)alerts.push({id:'cases',title:open.length+' open medical '+(open.length===1?'case':'cases'),detail:'Veterinary follow-up',tab:'Veterinary',urgent:open.some(x=>!!x.followup_on&&x.followup_on<=todayDate)})
+      const plans=medical.plans.filter(p=>!p.cancelled_at&&p.start_date<=todayDate&&(!p.end_date||p.end_date>=todayDate));if(plans.length)alerts.push({id:'plans',title:plans.length+' active treatment '+(plans.length===1?'plan':'plans'),detail:'Check treatment instructions',tab:'Treatments',urgent:false})
+      const surgery=medical.xrays.filter(x=>x.needs_surgery&&!x.surgery_done);if(surgery.length)alerts.push({id:'surgery',title:'Surgery pending',detail:surgery.length+' record(s) require follow-up',tab:'X-rays & reports',urgent:true})
+    }
+    const tiles=[['Veterinary','health'],['Vaccinations','syringe'],['Deworming','worm'],['Farrier','shoe'],['Treatments','pill'],['Laboratory','lab'],['X-rays & reports','layers'],['Documents','document'],['Breeding & pregnancy','dna'],['Horse Walker','walker']]
     return (
-      <section className={`${styles.panel} ${styles.profilePage}`}>
+      <section className={`${styles.panel} ${styles.profilePage} ${styles.simpleProfile}`}>
         <div className={`${styles.detailTopBar} ${styles.noPrint}`}>
           <button className={styles.backButton} onClick={closeHorse}>
             ← Back to horses
@@ -614,7 +581,7 @@ export default function HorsesTab({
               {selectedHorse.horse_number ? <span className={styles.numberBadge}>No. {selectedHorse.horse_number}</span> : null}
             </div>
             <div className={styles.profileFacts}>
-              <span>{selectedHorse.horse_type || 'Type not set'}</span>
+              <span>{selectedHorse.horse_type || 'Type not set'}</span>{selectedHorse.birth_date&&<span>{selectedHorse.birth_date.slice(0,4)}</span>}
               <span>{getStableLocationLabel(selectedHorse)}</span>
               <span className={`${styles.profileStatus} ${getStatusClass(selectedHorse)}`}>
                 {getStatusLabel(selectedHorse)}
@@ -622,24 +589,21 @@ export default function HorsesTab({
             </div>
           </div>
 
+          <div className={styles.identityRegistration}>{[['Microchip',selectedHorse.microchip],['UELN',selectedHorse.ueln]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value||'—'}</strong></div>)}</div><div className={styles.identityRegistration}>{[['Sire',selectedHorse.sire_name],['Dam',selectedHorse.dam_name],['Dam’s sire',selectedHorse.damsire_name]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value||'—'}</strong></div>)}</div>
           <div className={styles.profileActions}>
             <button className={styles.profileAddButton} onClick={() => onVetQuickAction?.('Visits', selectedHorse.id)}>+ Add record</button>
             <button className={styles.printButton} onClick={() => onMoveHorse?.(selectedHorse.id)}>↔ Move horse</button>
-            <button className={styles.primaryButton} onClick={() => openHorseEdit(selectedHorse)}>Edit horse</button>
+            <button className={styles.primaryButton} onClick={() => openHorseEdit(selectedHorse)}>Edit horse</button><button className={styles.printButton} onClick={()=>{setProfileTab('Overview');setNoteEditing(true);setNoteFeedback('')}}>+ Add note</button>
             {selectedHorse.active === false ? <button type="button" className={styles.archiveButton} onClick={() => void restoreHorse(selectedHorse)} disabled={archivingHorseId === selectedHorse.id}>{archivingHorseId === selectedHorse.id ? 'Restoring…' : 'Restore horse'}</button> : <button type="button" className={styles.archiveButton} onClick={() => void archiveHorse(selectedHorse)} disabled={archivingHorseId === selectedHorse.id}>{archivingHorseId === selectedHorse.id ? 'Removing…' : 'Remove horse'}</button>}
           </div>
         </div>
 
         {listFeedback ? <div className={styles.listFeedback} role="status" aria-live="polite">{listFeedback}</div> : null}
 
-        <nav className={styles.profileTabs}>{profileTabs.map(t=><button key={t} className={profileTab===t?styles.tabActive:''} onClick={()=>setProfileTab(t)}>{t}</button>)}</nav>
+        {profileTab!=='Overview'&&<nav className={styles.profileTabs}>{profileTabs.map(t=><button key={t} className={profileTab===t?styles.tabActive:''} onClick={()=>setProfileTab(t)}>{t}</button>)}</nav>}
         {medicalError&&<div className={styles.listFeedback}>Medical records could not be loaded: {medicalError}</div>}
         {medicalLoading&&<small>Loading medical records…</small>}
-        {profileTab==='Overview'&&<div className={styles.overviewCards}>
-          <section className={styles.profilePanel}><h3>Health status</h3><div className={medical.cases.some(x=>!x.is_done)?styles.healthWarning:styles.healthNeutral}>{medicalLoading?'Loading…':medicalError?'Status unavailable':medical.cases.some(x=>!x.is_done)?medical.cases.filter(x=>!x.is_done).length+' open medical cases':'No open medical cases recorded'}</div><button className={styles.textAction} onClick={()=>setProfileTab('Veterinary')}>View medical cases →</button></section>
-          <section className={styles.profilePanel}><h3>Upcoming care</h3>{careRows.map(r=><div className={styles.compactFact} key={r.id}><strong>{r.label}</strong><span>{formatDate(r.due)}</span><span className={getCareStatus(r.due).tone}>{getCareStatus(r.due).label}</span></div>)}</section>
-          <section className={styles.profilePanel}><h3>Breeding & treatments</h3><div className={styles.compactFact}><strong>Pregnancy</strong><span>{yesNo(selectedHorse.pregnant)}</span></div><div className={styles.compactFact}><strong>Current treatment plans</strong><span>{medicalLoading||medicalError?'—':medical.plans.filter(p=>!p.cancelled_at&&p.start_date<=new Date().toISOString().slice(0,10)&&p.end_date>=new Date().toISOString().slice(0,10)).length}</span></div><button className={styles.textAction} onClick={()=>setProfileTab('Treatments')}>View treatments →</button></section>
-        </div>}
+        {profileTab==='Overview'&&<><nav className={styles.profileTiles} aria-label="Horse records">{tiles.map(([tab,kind])=><button type="button" key={tab} onClick={()=>setProfileTab(tab)}><HorseIcon kind={kind}/><span>{tab}</span><span aria-hidden="true" className={styles.tileArrow}>→</span></button>)}</nav>{alerts.length>0&&<section className={styles.attentionBar} aria-label="Needs attention"><h2><HorseIcon kind="warning"/>{alerts.length} {alerts.length===1?'attention point':'attention points'}</h2><div>{alerts.sort((a,b)=>Number(b.urgent)-Number(a.urgent)).map(a=><button type="button" key={a.id} onClick={()=>setProfileTab(a.tab)} className={a.urgent?styles.alertUrgent:styles.alertSoon}><strong>{a.title}</strong><small>{a.detail}</small><span aria-hidden="true">→</span></button>)}</div></section>}{(vaccinationsLoading||dewormingLoading||farrierHistoryLoading)&&<small>Updating care records…</small>}</>}
         {profileTab!=='Overview'&&<section className={styles.profilePanel}><div className={styles.profilePanelHeading}><h3>{profileTab}</h3><button className={styles.rowActionButton} onClick={()=>setProfileTab('Overview')}>Overview</button></div>
         {profileTab==='Horse Walker'&&<WalkerHorseProfile horseId={selectedHorse.id}/>}
         {profileTab==='Veterinary'&&<><button className={styles.profileAddButton} onClick={()=>onVetQuickAction?.('Visits',selectedHorse.id)}>+ Add concern</button>{medical.cases.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.complaint}</strong><small>{formatDate(x.complaint_date)} · {x.is_done?'Resolved':x.case_status||'Open'}</small><p>{x.vet_comment}</p><p>{x.required_treatment}</p><small>Follow-up: {formatDate(x.followup_on)}</small></div>)}{!medical.cases.length&&!medicalLoading&&<p>No medical cases recorded.</p>}</>}
@@ -661,60 +625,23 @@ export default function HorsesTab({
           <table className={styles.printCareTable}><thead><tr><th>Care</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead><tbody>{careRows.map((row) => <tr key={row.id}><td>{row.label}</td><td>{formatDate(row.last)}</td><td>{formatDate(row.due)}</td><td>{getCareStatus(row.due).label}</td></tr>)}</tbody></table>
         </div>
 
-        {profileTab==='Overview'&&<><section className={styles.pedigreePanel}><div className={styles.pedigreeHeading}><div><span className={styles.kicker}>BREEDING</span><h2>Pedigree</h2></div><button type="button" className={styles.rowActionButton} onClick={() => openHorseEdit(selectedHorse)}>Edit pedigree</button></div><div className={styles.pedigreeGrid}>{([['Sire',selectedHorse.sire_name],['Dam',selectedHorse.dam_name],['Dam’s sire',selectedHorse.damsire_name]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value || 'Not recorded'}</strong></div>)}</div></section>
-        <section className={styles.careOverview}>
-          <div className={styles.careHeading}><div><span className={styles.careEyebrow}>CARE FOLLOW-UP</span><h2>Care overview</h2><p>See what is due and record care without searching through separate screens.</p></div></div>
-          <div className={styles.careTableWrap}>
-            <table className={styles.careTable}>
-              <thead><tr><th>Care</th><th>Last done</th><th>Next due</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody>
-                {careRows.map((row) => {
-                  const status = getCareStatus(row.due)
-                  const isOpen = historyOpen[row.historyKey]
-                  return (
-                    <Fragment key={row.id}>
-                      <tr>
-                        <td data-label="Care"><div className={styles.careName}>{row.label}</div><button type="button" className={styles.inlineHistory} onClick={() => row.id === 'farrier' ? void toggleFarrierHistory() : setHistoryOpen((current) => ({ ...current, [row.historyKey]: !current[row.historyKey] }))}>{isOpen ? 'Hide history' : 'View history'}</button></td>
-                        <td data-label="Last done">{formatDate(row.last)}</td>
-                        <td data-label="Next due">{formatDate(row.due)}</td>
-                        <td data-label="Status"><span className={`${styles.careStatus} ${status.tone}`}><i />{status.label}</span></td>
-                        <td data-label="Action"><button type="button" className={styles.rowAddButton} onClick={() => onVetQuickAction?.(row.menu, selectedHorse.id, row.vaccineType)}>Add record</button></td>
-                      </tr>
-                      {isOpen && <tr className={styles.historyExpanded}><td colSpan={5}>
-                        {row.id === 'farrier' && farrierHistoryLoading ? <p>Loading history…</p> : row.history.length === 0 ? <p>No history yet.</p> : <div className={styles.activityList}>{row.history.map((item) => <div className={styles.activityItem} key={item.id}><span className={styles.activityDot} /><div><strong>{formatDate(item.date)}</strong><p>{item.detail}</p>{item.notes ? <small>{item.notes}</small> : null}{item.due ? <small>Next due: {formatDate(item.due)}</small> : null}</div></div>)}</div>}
-                      </td></tr>}
-                    </Fragment>
-                  )
-                })}
-              </tbody>
-            </table>
-            {(vaccinationsLoading || dewormingLoading) && <div className={styles.careLoading}>Updating care records…</div>}
-          </div>
-        </section>
-
+        {profileTab==='Overview'&&<>
         {(selectedHorse.stable_status === 'away' || selectedHorse.returned_stable_at) && (
           <div className={styles.movementNotice}><strong>{selectedHorse.stable_status === 'away' ? 'Away from stable' : 'Last returned'}</strong><span>{selectedHorse.stable_status === 'away' ? `${formatDate(selectedHorse.left_stable_at)}${getMovementLabel(selectedHorse) !== '—' ? ` · ${getMovementLabel(selectedHorse)}` : ''}` : formatDate(selectedHorse.returned_stable_at)}</span></div>
         )}
 
-        <div className={`${styles.quickActions} ${styles.noPrint}`}>
-          <strong>Quick actions</strong>
-          <button type="button" className={styles.quickPrimary} onClick={() => onVetQuickAction?.('Visits', selectedHorse.id)}>+ Log care</button>
-          <button type="button" onClick={() => onMoveHorse?.(selectedHorse.id)}>↔ Move horse</button>
-          <button type="button" onClick={() => { setNoteEditing(true); setNoteFeedback('') }}>＋ Add note</button>
-        </div>
-
-        <div className={styles.profileLowerGrid}>
+        <div className={`${styles.profileLowerGrid} ${styles.cleanLowerGrid}`}>
           <section className={styles.profilePanel}>
-            <div className={styles.profilePanelHeading}><div><span className={styles.panelIcon}>⌁</span><h3>Recent activity</h3></div>{recentActivity.length > 3 ? <button type="button" className={styles.textAction} onClick={() => setShowAllActivity((current) => !current)}>{showAllActivity ? 'Show less' : 'View all'}</button> : <span className={styles.subtleLabel}>Latest records</span>}</div>
-            {recentActivity.length ? <div className={styles.activityList}>{(showAllActivity ? recentActivity : recentActivity.slice(0, 3)).map((item) => <div className={styles.activityItem} key={item.id}><span className={styles.activityDot} /><div><strong>{item.title}</strong><time>{formatDate(item.date)}</time><p>{item.detail}</p></div></div>)}</div> : <p className={styles.emptyActivity}>No care activity recorded yet.</p>}
+            <div className={styles.profilePanelHeading}><div><h3>Last recorded</h3></div>{recentActivity.length > 4 ? <button type="button" className={styles.textAction} onClick={() => setShowAllActivity((current) => !current)}>{showAllActivity ? 'Show less' : 'View all'}</button> : <span className={styles.subtleLabel}>Latest records</span>}</div>
+            {recentActivity.length ? <div className={styles.activityList}>{(showAllActivity ? recentActivity : recentActivity.slice(0, 4)).map((item) => <div className={styles.activityItem} key={item.id}><div><strong>{item.title}</strong><small>{item.detail}</small></div><time>{formatDate(item.date)}</time></div>)}</div> : <p className={styles.emptyActivity}>No care activity recorded yet.</p>}
           </section>
 
           <section className={styles.profilePanel}>
-            <div className={styles.profilePanelHeading}><div><span className={styles.panelIcon}>♘</span><h3>Horse details</h3></div><button type="button" className={styles.textAction} onClick={() => openHorseEdit(selectedHorse)}>Edit horse</button></div>
+            <div className={styles.profilePanelHeading}><div><h3>Basic information</h3></div><button type="button" className={styles.textAction} onClick={() => openHorseEdit(selectedHorse)}>Edit horse</button></div>
             <dl className={styles.detailFacts}>
               <div><dt>Type</dt><dd>{selectedHorse.horse_type || '—'}</dd></div>
               <div><dt>Stable number</dt><dd>{selectedHorse.horse_number || '—'}</dd></div>
-              <div><dt>Registered name</dt><dd>{selectedHorse.registered_name || '—'}</dd></div>
+              <div><dt>Registered name</dt><dd>{selectedHorse.registered_name || '—'}</dd></div><div><dt>Sire</dt><dd>{selectedHorse.sire_name||'—'}</dd></div><div><dt>Dam</dt><dd>{selectedHorse.dam_name||'—'}</dd></div><div><dt>Dam’s sire</dt><dd>{selectedHorse.damsire_name||'—'}</dd></div>
               <div><dt>UELN</dt><dd>{selectedHorse.ueln || '—'}</dd></div>
               <div><dt>Microchip</dt><dd>{selectedHorse.microchip || '—'}</dd></div>
               <div><dt>Registered sex</dt><dd>{selectedHorse.registered_sex || '—'}</dd></div>
@@ -833,7 +760,7 @@ export default function HorsesTab({
   )
 }
 
-function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar-check'||kind==='calendar-plus'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>{kind==='calendar-check'?<path d="m8 15 3 3 5-6"/>:<path d="M12 12v6M9 15h6"/>}</>:kind==='walker'?<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m9 2h-7m-2 2v7M3 12h7"/></>:kind==='move'?<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>:kind==='edit'?<><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></>:kind==='trash'?<><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>:kind==='restore'?<><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
+function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='health'?<><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M4 12h4l2-4 3 8 2-4h5"/></>:kind==='syringe'?<><path d="m18 2 4 4M16 4l4 4M15 5l4 4L9 19l-4-4L15 5ZM5 15l-2 2 4 4 2-2M3 21l-1 1M11 9l4 4"/></>:kind==='worm'?<path d="M3 18c-2-5 5-7 6-2s7 5 7-1-8-4-8-9 10-6 10 0c0 3-3 3-3 3"/>:kind==='shoe'?<><path d="M7 3 4 5C-3 19 10 26 19 18c5-5 3-10 1-13l-3-2-2 3c5 7 0 13-3 13S4 13 9 6L7 3Z"/></>:kind==='pill'?<><rect x="3" y="7" width="18" height="10" rx="5" transform="rotate(-45 12 12)"/><path d="m8.5 8.5 7 7"/></>:kind==='lab'?<><path d="M9 3h6M10 3v7L4 20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1l-6-10V3M7 16h10"/></>:kind==='document'?<><path d="M5 3h9l5 5v13H5Z M14 3v6h5M8 13h8M8 17h8"/></>:kind==='dna'?<><path d="M6 3c0 9 12 9 12 18M18 3c0 9-12 9-12 18M8 5h8M8 19h8M9 10h6M9 14h6"/></>:kind==='warning'?<><path d="M12 3 2 21h20L12 3Z M12 9v5M12 17v.1"/></>:kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar-check'||kind==='calendar-plus'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>{kind==='calendar-check'?<path d="m8 15 3 3 5-6"/>:<path d="M12 12v6M9 15h6"/>}</>:kind==='walker'?<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m9 2h-7m-2 2v7M3 12h7"/></>:kind==='move'?<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>:kind==='edit'?<><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></>:kind==='trash'?<><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>:kind==='restore'?<><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
 function HorseEditDialog({
   horse,
   onClose,

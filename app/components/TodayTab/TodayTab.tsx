@@ -1,116 +1,75 @@
 'use client'
-import {useEffect,useMemo,useState} from 'react'
+import {useEffect,useState} from 'react'
 import {supabase} from '@/app/lib/supabaseClient'
 import './TodayTab.css'
-type Horse={id:string;name:string;horse_type:string|null;stable_location:string|null;pasture_name:string|null;pregnant:boolean|null;farrier_last_done:string|null;farrier_interval_weeks:number|null;last_in_heat_date:string|null}
-type Event={id:string;horse_id:string;category:string;next_due_on:string;result:string|null}
-type Stock={id:string;name:string;current_stock:number;next_expiry_date:string|null}
-type Threshold={medicine_id:string;minimum_quantity:number}
-type Vaccination={id:string;horse_id:string;vaccine_type:string;next_due_on:string|null;administered_on:string}
-type Deworming={id:string;horse_id:string;next_due_on:string|null;administered_on:string}
-type Task={id:string;name:string;detail:string;category:string;priority:number;date?:string}
-function daysBetween(date:string){return Math.floor((Date.now()-new Date(date+'T12:00:00').getTime())/86400000)}
-const categoryLabels:Record<string,string>={scan:'Echo',insemination:'Inseminatie',pregnancy:'Drachtcontrole',foaling:'Geboorte',flush:'Embryospoeling',vaccination:'Vaccinatie',deworming:'Ontworming',farrier:'Hoefsmid',veterinary:'Dierenarts',other:'Zorg'}
-export default function TodayTab(){
- const [horses,setHorses]=useState<Horse[]>([])
- const [events,setEvents]=useState<Event[]>([])
- const [stock,setStock]=useState<Stock[]>([])
- const [thresholds,setThresholds]=useState<Threshold[]>([])
- const [vaccinations,setVaccinations]=useState<Vaccination[]>([])
- const [deworming,setDeworming]=useState<Deworming[]>([])
- const [loading,setLoading]=useState(true)
- const [error,setError]=useState('')
- const [careAvailable,setCareAvailable]=useState(false)
- const [filter,setFilter]=useState('Alles')
- const [query,setQuery]=useState('')
- useEffect(()=>{
-  let mounted=true
-  async function load(){
-    const [h,c,s,t,v,d]=await Promise.all([
-      supabase.from('horses').select('id,name,horse_type,stable_location,pasture_name,pregnant,farrier_last_done,farrier_interval_weeks,last_in_heat_date').eq('active',true).order('name'),
-      supabase.from('optimus_care_events').select('id,horse_id,category,next_due_on,result').not('next_due_on','is',null).order('next_due_on',{ascending:true}).limit(500),
-      supabase.from('medicine_stock_view').select('id,name,current_stock,next_expiry_date').limit(500),
-      supabase.from('optimus_medicine_thresholds').select('medicine_id,minimum_quantity').limit(500),
-      supabase.from('vaccination_records').select('id,horse_id,vaccine_type,next_due_on,administered_on').order('administered_on',{ascending:false}).limit(2000),
-      supabase.from('deworming_records').select('id,horse_id,next_due_on,administered_on').order('administered_on',{ascending:false}).limit(2000)
-    ])
-    if(!mounted)return
-    if(h.error)setError(h.error.message)
-    else setHorses((h.data||[]) as Horse[])
-    if(!c.error){setEvents((c.data||[]) as Event[]);setCareAvailable(true)}
-    if(!s.error)setStock((s.data||[]) as Stock[])
-    if(!t.error)setThresholds((t.data||[]) as Threshold[])
-    if(!v.error)setVaccinations((v.data||[]) as Vaccination[])
-    if(!d.error)setDeworming((d.data||[]) as Deworming[])
-    setLoading(false)
-  }
-  void load().catch(e=>{if(mounted){setError(e instanceof Error?e.message:'Laden mislukt');setLoading(false)}})
-  return()=>{mounted=false}
- },[])
- const tasks=useMemo(()=>{
-  const result:Task[]=[]
-  const byHorse=new Map(horses.map(h=>[h.id,h.name]))
-  for(const h of horses){
-   if(h.farrier_last_done&&h.farrier_interval_weeks){
-    const due=daysBetween(h.farrier_last_done)-h.farrier_interval_weeks*7
-    if(due>=-7)result.push({id:h.id+'-farrier',name:h.name,detail:due>0?`Hoefsmid ${due} dagen achterstallig`:due===0?'Hoefsmid vandaag':`Hoefsmid over ${-due} dagen`,category:'Hoefsmid',priority:due>0?0:1})
-   }
-   if(h.pregnant)result.push({id:h.id+'-mare',name:h.name,detail:'Drachtig — controleer fokkerijplanning',category:'Fokkerij',priority:2})
-  }
-  for(const event of events){
-   if(!byHorse.has(event.horse_id))continue
-   const overdue=daysBetween(event.next_due_on)
-   if(overdue< -14)continue
-   const label=categoryLabels[event.category]||'Zorg'
-   result.push({
-    id:'care-'+event.id,name:byHorse.get(event.horse_id)||'Paard',
-    detail:`${label}: ${overdue>0?overdue+' dagen achterstallig':overdue===0?'vandaag':'over '+(-overdue)+' dagen'}`,
-    category:['scan','insemination','pregnancy','foaling','flush'].includes(event.category)?'Fokkerij':event.category==='farrier'?'Hoefsmid':'Zorg',
-    priority:overdue>0?0:overdue===0?1:2,date:event.next_due_on
-   })
-  }
-
-  const latestVaccination=new Set<string>()
-  for(const vaccination of vaccinations){
-   const key=vaccination.horse_id+':'+vaccination.vaccine_type
-   if(latestVaccination.has(key))continue
-   latestVaccination.add(key)
-   if(!byHorse.has(vaccination.horse_id)||!vaccination.next_due_on)continue
-   const overdue=daysBetween(vaccination.next_due_on)
-   if(overdue < -14)continue
-   const vaccine=vaccination.vaccine_type==='rhino'?'Rhino':'Griep/tetanus'
-   result.push({id:'vax-'+vaccination.id,name:byHorse.get(vaccination.horse_id)||'Paard',
-     detail:`Vaccinatie ${vaccine}: ${overdue>0?overdue+' dagen achterstallig':overdue===0?'vandaag':'over '+(-overdue)+' dagen'}`,
-     category:'Zorg',priority:overdue>0?0:overdue===0?1:2,date:vaccination.next_due_on})
-  }
-  const latestDeworming=new Set<string>()
-  for(const record of deworming){
-   if(latestDeworming.has(record.horse_id))continue
-   latestDeworming.add(record.horse_id)
-   if(!byHorse.has(record.horse_id)||!record.next_due_on)continue
-   const overdue=daysBetween(record.next_due_on)
-   if(overdue < -14)continue
-   result.push({id:'deworm-'+record.id,name:byHorse.get(record.horse_id)||'Paard',
-     detail:`Ontworming: ${overdue>0?overdue+' dagen achterstallig':overdue===0?'vandaag':'over '+(-overdue)+' dagen'}`,
-     category:'Zorg',priority:overdue>0?0:overdue===0?1:2,date:record.next_due_on})
-  }
-  return result.sort((a,b)=>a.priority-b.priority||(a.date||'').localeCompare(b.date||''))
- },[horses,events,vaccinations,deworming])
- const thresholdByProduct=new Map(thresholds.map(t=>[t.medicine_id,Number(t.minimum_quantity)]))
- const lowStock=stock.filter(x=>thresholdByProduct.has(x.id)&&Number(x.current_stock)<=Number(thresholdByProduct.get(x.id)))
- const visible=tasks.filter(t=>(filter==='Alles'||t.category===filter)&&(t.name+' '+t.detail).toLowerCase().includes(query.toLowerCase()))
- return <section className="today-page">
-  <header className="today-heading"><div><span className="today-eyebrow">STAL OPTIMUS</span><h1>Vandaag</h1><p>Wat vraagt je aandacht? Eén overzicht, zonder overbodige planning.</p></div><a className="today-primary" href="/move">Paarden verplaatsen</a></header>
-  <div className="today-stats">
-   <article><strong>{horses.length}</strong><span>Actieve paarden</span></article>
-   <article><strong>{tasks.filter(t=>t.priority===0).length}</strong><span>Achterstallige controles</span></article>
-   <article><strong>{horses.filter(h=>h.pregnant).length}</strong><span>Drachtige merries</span></article>
-   <article><strong>{lowStock.length}</strong><span>Producten met lage voorraad</span></article>
-  </div>
-  <div className="today-section"><div className="today-section-head"><div><h2>Opvolging</h2><p>Op basis van bestaande vaccinatie-, ontwormings- en hoefsmidgegevens en nieuwe zorgregistraties.</p></div></div>
-   <div className="today-controls"><input aria-label="Zoek paard" placeholder="Zoek een paard…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="today-filters">{['Alles','Hoefsmid','Fokkerij','Zorg'].map(x=><button type="button" key={x} className={filter===x?'selected':''} onClick={()=>setFilter(x)}>{x}</button>)}</div></div>
-   {loading?<p>Paarden laden…</p>:error?<p role="alert">Kon gegevens niet laden: {error}</p>:visible.length===0?<p className="today-empty">Geen aandachtspunten voor deze selectie.</p>:<div className="today-items">{visible.map(t=><article key={t.id} className="today-item"><span className="today-dot" data-urgent={t.priority===0}/><div><strong>{t.name}</strong><p>{t.detail}</p></div><span className="today-tag">{t.category}</span></article>)}</div>}
-  </div>
-  <p className="today-disclaimer">{careAvailable?'Ingeplande controles komen uit Zorg & fokkerij.':'Zorg- en medicatiegegevens worden na activering van de database-migraties aan dit overzicht gekoppeld.'} Wijzigingen aan de planning zijn geen vervanging van veterinaire beoordeling.</p>
- </section>
+type Horse={id:string;name:string;registered_name:string|null;horse_number:string|null;farrier_name:string|null;farrier_last_done:string|null;farrier_interval_weeks:number|null;lost_shoe_alert:boolean}
+type Care={id:string;horse_id:string;next_due_on:string|null;administered_on:string;vaccine_type?:string}
+type Worker={id:number;name:string;fixed_roster:boolean;unavailable_weekdays:number[]}
+type Shift={worker_id:number;day:string;minutes:number;start_time:string|null;end_time:string|null;break_start:string|null;break_end:string|null;availability:string}
+type Weekly=Omit<Shift,'day'|'minutes'|'availability'>&{weekday:number}
+type Plan={id:string;title:string;location_id:string;scheduled_start:number|null;completed_at:string|null;published:boolean}
+type Place={id:string;name:string}
+type Occupancy={location_id:string;horse_count:number}
+type Settings={farrier_name:string;phone:string|null;whatsapp_number:string|null}
+type Treatment={id:string;horse_id:string;instructions:string;start_date:string;end_date:string|null;cancelled_at:string|null}
+type Issue={horse_id:string;resolved_at:string|null}
+type Alert={horse:Horse;date:string;label:string}
+type Nav='Horses'|'Vet'|'Farrier'|'Staff'|'Planning'|'Place'
+type Props={onNavigate?:(tab:Nav)=>void;onMove?:()=>void;onCare?:(menu:'Vaccinations'|'Deworming'|'Visits'|'Farrier',id:string,type?:'flu_tetanus'|'rhino')=>void}
+const dateNow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+const add=(d:string,n:number)=>{const x=new Date(d.slice(0,10)+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+const fmt=(d:string)=>new Date(d.slice(0,10)+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const clock=(m:number)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+const horseName=(h:Horse)=>[h.horse_number,h.registered_name||h.name].filter(Boolean).join(' · ')
+const short=(s:string|null)=>s?.slice(0,5)||'—'
+function Icon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='horse'?<path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/>:kind==='vax'?<path d="m18 2 4 4M16 4l4 4M15 5l4 4L9 19l-4-4L15 5ZM5 15l-2 2 4 4 2-2M3 21l-1 1M11 9l4 4"/>:kind==='farrier'?<path d="M7 3 4 5C-3 19 10 26 19 18c5-5 3-10 1-13l-3-2-2 3c5 7 0 13-3 13S4 13 9 6L7 3Z"/>:kind==='people'?<><circle cx="12" cy="7" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3M5 5a3 3 0 0 0 0 6M19 5a3 3 0 0 1 0 6M2 19v-3a4 4 0 0 1 3-4M22 19v-3a4 4 0 0 0-3-4"/></>:kind==='pin'?<><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2"/></>:kind==='warning'?<path d="M12 3 2 21h20L12 3Z M12 9v5M12 17v.1"/>:kind==='pill'?<><rect x="3" y="7" width="18" height="10" rx="5" transform="rotate(-45 12 12)"/><path d="m8 8 8 8"/></>:kind==='tasks'?<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>}</svg>}
+export default function TodayTab({onNavigate,onMove,onCare}:Props){
+ const [horses,setHorses]=useState<Horse[]>([]),[vax,setVax]=useState<Care[]>([]),[deworm,setDeworm]=useState<Care[]>([]),[workers,setWorkers]=useState<Worker[]>([]),[shifts,setShifts]=useState<Shift[]>([]),[weekly,setWeekly]=useState<Weekly[]>([]),[plans,setPlans]=useState<Plan[]>([]),[places,setPlaces]=useState<Place[]>([]),[occupancy,setOccupancy]=useState<Occupancy[]>([]),[settings,setSettings]=useState<Settings[]>([]),[treatments,setTreatments]=useState<Treatment[]>([]),[issues,setIssues]=useState<Issue[]>([]),[errors,setErrors]=useState<string[]>([]),[loading,setLoading]=useState(true),[day,setDay]=useState(dateNow),[expanded,setExpanded]=useState<string|null>(null),[draft,setDraft]=useState<{title:string;message:string;number:string}|null>(null)
+ useEffect(()=>{let mounted=true;let serial=0;async function load(){const seq=++serial,d=dateNow(),weekday=(new Date(d+'T12:00:00Z').getUTCDay()+6)%7+1,week=add(d,1-weekday);setDay(d);const rs=await Promise.all([
+ supabase.from('horses').select('id,name,registered_name,horse_number,farrier_name,farrier_last_done,farrier_interval_weeks,lost_shoe_alert').eq('active',true),
+ supabase.from('vaccination_records').select('id,horse_id,vaccine_type,next_due_on,administered_on').order('administered_on',{ascending:false}).order('id').limit(2000),
+ supabase.from('deworming_records').select('id,horse_id,next_due_on,administered_on').order('administered_on',{ascending:false}).order('id').limit(2000),
+ supabase.from('staff_workers').select('id,name,fixed_roster,unavailable_weekdays').eq('active',true).order('name'),
+ supabase.from('staff_plan_roster').select('worker_id,day,minutes,start_time,end_time,break_start,break_end,availability').eq('day',d).eq('published',false),
+ supabase.from('staff_plan_weekly_roster').select('worker_id,weekday,start_time,end_time,break_start,break_end').eq('weekday',weekday),
+ supabase.rpc('staff_plan_visible_tasks',{p_start:week}),
+ supabase.from('locations').select('id,name').eq('active',true).order('name'),
+ supabase.rpc('staff_plan_care_context',{p_day:d}),
+ supabase.from('farrier_reminder_settings').select('farrier_name,phone,whatsapp_number'),
+ supabase.from('vet_treatment_plans').select('id,horse_id,instructions,start_date,end_date,cancelled_at').is('cancelled_at',null).lte('start_date',d),
+ supabase.from('farrier_urgent_issues').select('horse_id,resolved_at').is('resolved_at',null)
+ ]);if(!mounted||seq!==serial)return;const labels=['Horses','Vaccinations','Deworming','Staff','Daily roster','Standard roster','Tasks','Locations','Occupancy','Farrier contacts','Treatments','Urgent farrier issues'];setErrors(rs.flatMap((r,i)=>r.error?[labels[i]]:[]));setHorses((rs[0].data||[]) as Horse[]);setVax((rs[1].data||[]) as Care[]);setDeworm((rs[2].data||[]) as Care[]);setWorkers((rs[3].data||[]) as Worker[]);setShifts((rs[4].data||[]) as Shift[]);setWeekly((rs[5].data||[]) as Weekly[]);setPlans(((rs[6].data||[]) as (Plan&{day:string})[]).filter(t=>t.day===d&&t.published&&t.scheduled_start!==null));setPlaces((rs[7].data||[]) as Place[]);setOccupancy((rs[8].data?.locations||[]) as Occupancy[]);setSettings((rs[9].data||[]) as Settings[]);setTreatments((rs[10].data||[]) as Treatment[]);setIssues((rs[11].data||[]) as Issue[]);setLoading(false)}
+ const refresh=()=>void load().catch(()=>{if(mounted){setErrors(['Dashboard connection']);setLoading(false)}});refresh();const timer=setInterval(refresh,60000);window.addEventListener('focus',refresh);return()=>{mounted=false;clearInterval(timer);window.removeEventListener('focus',refresh)}},[])
+ const byId=new Map(horses.map(h=>[h.id,h])),weekday=(new Date(day+'T12:00:00Z').getUTCDay()+6)%7+1
+ const latest=(rows:Care[],vaccines=false)=>{const seen=new Set<string>();return rows.filter(r=>{const key=r.horse_id+(vaccines?':'+r.vaccine_type:'');if(seen.has(key))return false;seen.add(key);return byId.has(r.horse_id)&&!!r.next_due_on}).map(r=>({horse:byId.get(r.horse_id)!,date:r.next_due_on!.slice(0,10),label:vaccines?(r.vaccine_type==='rhino'?'Rhino':'Flu + tetanus'):'Deworming',type:r.vaccine_type}))}
+ const vaccines=latest(vax,true),worm=latest(deworm),farrier:Alert[]=horses.flatMap(h=>h.farrier_last_done&&h.farrier_interval_weeks&&h.farrier_interval_weeks>0?[{horse:h,date:add(h.farrier_last_done,h.farrier_interval_weeks*7),label:'Farrier'}]:[])
+ const overdueVax=vaccines.filter(x=>x.date<day),overdueFar=farrier.filter(x=>x.date<day),urgent=horses.filter(h=>h.lost_shoe_alert||issues.some(i=>i.horse_id===h.id)),activeTreatment=treatments.filter(t=>byId.has(t.horse_id)&&(!t.end_date||t.end_date>=day)),wormDue=worm.filter(x=>x.date<=add(day,7))
+ const scheduled=workers.filter(w=>w.fixed_roster&&!(w.unavailable_weekdays||[]).includes(weekday)).flatMap(w=>{const actual=shifts.find(s=>s.worker_id===w.id);const s=actual||weekly.find(s=>s.worker_id===w.id);return s&&(!actual||(actual.availability==='working'&&actual.minutes>0))&&s.start_time&&s.end_time?[{worker:w,shift:s}]:[]})
+ const flexible=workers.filter(w=>!w.fixed_roster),groups=Array.from(new Set([...overdueFar.map(x=>x.horse.farrier_name||'Unassigned'),...urgent.map(h=>h.farrier_name||'Unassigned')])).sort()
+ const count=(a:Alert[])=>new Set(a.map(x=>x.horse.id)).size
+ const pending=[...vaccines,...farrier,...worm].filter(x=>x.date>=day&&x.date<=add(day,14)).sort((a,b)=>a.date.localeCompare(b.date))
+ const placeName=(id:string)=>places.find(p=>p.id===id)?.name||'Unknown location'
+ const summary=(a:Horse[])=>a.slice(0,4).map(h=>h.horse_number||h.registered_name||h.name).join(', ')+(a.length>4?' +'+(a.length-4)+' more':'')
+ const toggle=(id:string)=>setExpanded(x=>x===id?null:id)
+ const status=(names:string[],value:number)=>loading||errors.some(e=>names.includes(e)||e==='Dashboard connection')?'—':value
+ function farrierDraft(name:string,hs:Horse[]){const c=settings.find(s=>s.farrier_name===name);setDraft({title:'WhatsApp · '+name,number:c?.whatsapp_number||c?.phone||'',message:'Hallo '+name+', kan je deze paarden inplannen?\n'+hs.map(h=>'- '+horseName(h)+(urgent.some(u=>u.id===h.id)?' (dringend)':'')).join('\n')+'\nAlvast bedankt.'})}
+ function vaccineDraft(){setDraft({title:'Vaccination coordination · Sofia',number:'',message:'Hey Sofia, kan je met de dierenarts afstemmen wanneer de volgende paarden hun vaccinatie kunnen krijgen? Controleer het vaccinatieschema vóór uitvoering.\n'+overdueVax.map(x=>'- '+horseName(x.horse)+' · '+x.label+' · '+fmt(x.date)).join('\n')})}
+ const openWhatsApp=()=>{if(!draft)return;const raw=draft.number.trim();const number=raw.replace(/^00/,'').replace(/[^0-9]/g,'');if(raw&&(!/^(\+|00)/.test(raw)||number.length<8||number.length>15))return;window.open('https://wa.me/'+number+'?text='+encodeURIComponent(draft.message),'_blank','noopener,noreferrer')}
+ return <section className="today-page today-clean">
+ <header className="today-heading"><div><span className="today-eyebrow">OPTIMUS STABLE</span><h1>Today</h1><p>{new Date(day+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}</p></div><button className="today-primary" onClick={onMove}>↔ Move horses</button></header>
+ {errors.length>0&&<p className="today-load-error" role="alert">Could not load: {errors.join(', ')}. Some information is unavailable.</p>}
+ <div className="today-stats">{([{kind:'horse',n:status(['Horses'],horses.length),label:'Active horses',action:()=>onNavigate?.('Horses')},{kind:'vax',n:status(['Horses','Vaccinations'],count(overdueVax)),label:'Horses overdue for vaccination',action:()=>toggle('vaccines')},{kind:'farrier',n:status(['Horses'],count(overdueFar)),label:'Horses overdue for farrier',action:()=>toggle('farriers')},{kind:'people',n:status(['Staff','Daily roster','Standard roster'],scheduled.length),label:'Staff scheduled today',action:()=>onNavigate?.('Staff')}]).map(x=><button key={x.kind} onClick={x.action}><Icon kind={x.kind}/><div><strong>{x.n}</strong><span>{x.label}</span></div></button>)}</div>
+ <div className="today-main-grid"><section className="today-section"><div className="today-panel-head"><h2><Icon kind="people"/>Expected today</h2><button aria-label="Open staff" onClick={()=>onNavigate?.('Staff')}>→</button></div>{scheduled.length?scheduled.map(({worker,shift})=><div key={worker.id} className="today-person"><span className="today-initial">{worker.name.slice(0,2).toUpperCase()}</span><strong>{worker.name}</strong><div>{short(shift.start_time)} – {short(shift.end_time)}{shift.break_start&&shift.break_end&&<small>Break {short(shift.break_start)} – {short(shift.break_end)}</small>}</div></div>):<p className="today-empty">{loading?'Loading…':'No confirmed working hours for today.'}</p>}{flexible.length>0&&<details className="today-flexible"><summary>Flexible staff · presence unknown ({flexible.length})</summary><p>{flexible.map(w=>w.name).join(', ')}</p></details>}</section>
+ <section className="today-section"><div className="today-panel-head"><h2><Icon kind="warning"/>Actions & attention</h2></div>
+ {overdueVax.length>0&&<><div className="today-alert urgent"><Icon kind="vax"/><button className="today-alert-text" onClick={()=>toggle('vaccines')}><strong>{count(overdueVax)} horses overdue for vaccination</strong><small>{summary(Array.from(new Map(overdueVax.map(x=>[x.horse.id,x.horse])).values()))}</small></button><button className="today-action" onClick={vaccineDraft}>Ask Sofia to coordinate</button><button onClick={()=>toggle('vaccines')} aria-label="Show vaccinations">›</button></div>{expanded==='vaccines'&&<div className="today-expanded">{overdueVax.map(x=><div key={x.horse.id+x.label}><span>{horseName(x.horse)} · {x.label} · {fmt(x.date)}</span><button onClick={()=>onCare?.('Vaccinations',x.horse.id,x.type==='rhino'?'rhino':'flu_tetanus')}>Open record</button></div>)}</div>}</>}
+ {groups.map(name=>{const hs=Array.from(new Map([...overdueFar.filter(x=>(x.horse.farrier_name||'Unassigned')===name).map(x=>x.horse),...urgent.filter(h=>(h.farrier_name||'Unassigned')===name)].map(h=>[h.id,h])).values());return <div key={name}><div className="today-alert urgent"><Icon kind="farrier"/><button className="today-alert-text" onClick={()=>toggle('farrier-'+name)}><strong>{hs.length} horses · {name}</strong><small>{summary(hs)}</small></button><button className="today-action" onClick={()=>name==='Unassigned'?onNavigate?.('Farrier'):farrierDraft(name,hs)}>{name==='Unassigned'?'Assign farrier':'WhatsApp '+name}</button><button aria-label="Show horses" onClick={()=>toggle('farrier-'+name)}>›</button></div>{(expanded==='farrier-'+name||expanded==='farriers')&&<div className="today-expanded">{hs.map(h=><div key={h.id}><span>{horseName(h)}{urgent.some(u=>u.id===h.id)?' · Urgent':''}</span><button onClick={()=>onCare?.('Farrier',h.id)}>Open record</button></div>)}</div>}</div>})}
+ {activeTreatment.length>0&&<div className="today-alert soon"><Icon kind="pill"/><button className="today-alert-text" onClick={()=>toggle('treatment')}><strong>{activeTreatment.length} active treatment plans</strong><small>Check prescribed instructions</small></button><button className="today-action" onClick={()=>onNavigate?.('Vet')}>View treatments</button></div>}
+ {expanded==='treatment'&&<div className="today-expanded">{activeTreatment.map(t=><div key={t.id}><span>{horseName(byId.get(t.horse_id)!)} · {t.instructions}</span></div>)}</div>}
+ {wormDue.length>0&&<><div className={'today-alert '+(wormDue.some(x=>x.date<day)?'urgent':'soon')}><Icon kind="calendar"/><button className="today-alert-text" onClick={()=>toggle('worm')}><strong>{count(wormDue)} horses due for deworming</strong><small>Overdue or within 7 days</small></button><button className="today-action" onClick={()=>toggle('worm')}>Review list</button></div>{expanded==='worm'&&<div className="today-expanded">{wormDue.map(x=><div key={x.horse.id}><span>{horseName(x.horse)} · {fmt(x.date)}</span><button onClick={()=>onCare?.('Deworming',x.horse.id)}>Open record</button></div>)}</div>}</>}
+ {!loading&&!errors.length&&!overdueVax.length&&!groups.length&&!activeTreatment.length&&!wormDue.length&&<p className="today-empty">No urgent action points recorded.</p>}</section></div>
+ <div className="today-bottom-grid"><section className="today-section"><div className="today-panel-head"><h2><Icon kind="tasks"/>Today's planning</h2><button onClick={()=>onNavigate?.('Planning')} aria-label="Open planning">→</button></div>{plans.length?plans.slice().sort((a,b)=>a.scheduled_start!-b.scheduled_start!).slice(0,7).map(p=><div className="today-line" key={p.id}><span className={'today-check '+(p.completed_at?'done':'')}>{p.completed_at?'✓':'○'}</span><div><strong>{p.title}</strong><small>{placeName(p.location_id)}</small></div><time>{clock(p.scheduled_start!)}</time></div>):<p className="today-empty">No published staff tasks today.</p>}{plans.length>7&&<button className="today-link" onClick={()=>onNavigate?.('Planning')}>View all {plans.length} tasks →</button>}</section>
+ <section className="today-section"><div className="today-panel-head"><h2><Icon kind="pin"/>Horses by location</h2><button onClick={()=>onNavigate?.('Place')} aria-label="Open locations">→</button></div>{occupancy.filter(o=>o.horse_count>0).sort((a,b)=>b.horse_count-a.horse_count).map(o=><div className="today-line" key={o.location_id}><strong>{placeName(o.location_id)}</strong><span>{o.horse_count} horses</span></div>)}{horses.length>occupancy.reduce((n,o)=>n+o.horse_count,0)&&!errors.includes('Occupancy')&&<small className="today-muted">Some active horses have no recognised location.</small>}</section>
+ <section className="today-section"><div className="today-panel-head"><h2><Icon kind="calendar"/>Upcoming deadlines</h2></div>{pending.length?pending.slice(0,7).map(x=><div className="today-line" key={x.horse.id+x.label+x.date}><div><strong>{x.label}</strong><small>{horseName(x.horse)}</small></div><time>{fmt(x.date)}</time></div>):<p className="today-empty">No dated care deadlines in the next 14 days.</p>}</section></div>
+ {draft&&<div className="today-modal"><section role="dialog" aria-modal="true" aria-label={draft.title}><div className="today-panel-head"><h2>{draft.title}</h2><button onClick={()=>setDraft(null)} aria-label="Close">×</button></div><p>Review and edit the message. Nothing is sent automatically.</p><label>WhatsApp number (international format, optional)<input value={draft.number} onChange={e=>setDraft({...draft,number:e.target.value})} placeholder="+32…"/></label><textarea aria-label="Message draft" value={draft.message} onChange={e=>setDraft({...draft,message:e.target.value})} rows={10}/><div className="today-draft-actions"><button onClick={()=>void navigator.clipboard.writeText(draft.message)}>Copy message</button><button className="today-action" disabled={!!draft.number.trim()&&!/^(\+|00)[\d\s().-]{8,22}$/.test(draft.number.trim())} onClick={openWhatsApp}>Open WhatsApp</button></div></section></div>}
+ <p className="today-disclaimer">Counts use recorded due dates; missing dates are not treated as overdue. Flexible staff are not counted as present without confirmation.</p></section>
 }

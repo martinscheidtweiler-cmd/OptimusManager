@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
+import {reviewWalkerMove} from '@/app/lib/walkerMoveReview'
 import { supabase } from '@/app/lib/supabaseClient'
 import './VremdeMap.css'
 
@@ -470,7 +471,9 @@ export default function PlaceManager({
   async function moveHorseIdsToUnit(horseIds: string[], unit: UnitRow): Promise<number> {
     const ids = [...new Set(horseIds)]
     if (!ids.length) throw new Error('Selecteer minstens één paard.')
-    const { data, error: moveError } = await supabase.rpc('optimus_move_group', {
+    const decisions=await reviewWalkerMove(ids,unit.id)
+    const { data, error: moveError } = await supabase.rpc('optimus_move_group_walker', {
+      p_walker_choices: decisions,
       p_horse_ids: ids,
       p_destination_unit: unit.id,
       p_request_id: crypto.randomUUID(),

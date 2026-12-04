@@ -40,6 +40,7 @@ type Horse = {
   box_number: string | null
   pasture_name: string | null
   show_in_rider_planning: boolean | null
+  show_in_walker_planning: boolean
   show_in_mare_cards: boolean | null
   show_in_tasks: boolean | null
   last_in_heat_date: string | null
@@ -115,7 +116,7 @@ export default function HorsesTab({
   const [archivingHorseId, setArchivingHorseId] = useState<string | null>(null)
   const [listFeedback, setListFeedback] = useState('')
   const [planningSaving,setPlanningSaving]=useState<string|null>(null)
-  const [planningOnly,setPlanningOnly]=useState(false)
+  const [planningOnly,setPlanningOnly]=useState(false),[walkerOnly,setWalkerOnly]=useState(false)
   const [locationFilter,setLocationFilter]=useState('All'),[typeFilter,setTypeFilter]=useState('All')
   const [profileTab,setProfileTab]=useState('Overview')
   const [page,setPage]=useState(0),[pageSize,setPageSize]=useState(25),[photoBusy,setPhotoBusy]=useState(false),[photoUrl,setPhotoUrl]=useState('')
@@ -201,6 +202,7 @@ export default function HorsesTab({
           box_number,
           pasture_name,
           show_in_rider_planning,
+          show_in_walker_planning,
           show_in_mare_cards,
           show_in_tasks,
           last_in_heat_date,
@@ -346,7 +348,7 @@ export default function HorsesTab({
             ? horse.active !== false
             : horse.active === false
 
-      return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true) && (locationFilter==='All'||(horse.moved_to_location||horse.stable_location||'Unknown')===locationFilter) && (typeFilter==='All'||(horse.horse_type||'Unknown')===typeFilter)
+      return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true) && (!walkerOnly || horse.show_in_walker_planning===true) && (locationFilter==='All'||(horse.moved_to_location||horse.stable_location||'Unknown')===locationFilter) && (typeFilter==='All'||(horse.horse_type||'Unknown')===typeFilter)
     })
   }, [horses, search, activeFilter, planningOnly,locationFilter,typeFilter])
 
@@ -361,6 +363,7 @@ export default function HorsesTab({
   useEffect(()=>{let current=true;setPhotoUrl('');if(photoHorse?.profile_photo_path){void supabase.storage.from('optimus-horse-photos').createSignedUrl(photoHorse.profile_photo_path,3600).then(r=>{if(current&&!r.error)setPhotoUrl(r.data?.signedUrl||'')})}return()=>{current=false}},[photoHorse?.profile_photo_path])
   const photoCard=(horse:Horse)=><div className={styles.photoCard}>{photoUrl?<img src={photoUrl} alt={getHorseDisplayName(horse)}/>:<div className={styles.photoEmpty}><HorseIcon kind="horse"/><span>No photo yet</span></div>}<label className={styles.photoUpload}><HorseIcon kind="camera"/>{photoBusy?'Uploading…':'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={e=>{const f=e.target.files?.[0];if(f)void uploadHorsePhoto(horse,f);e.target.value=''}}/></label>{photoError&&<small className={styles.photoError}>{photoError}</small>}</div>
   const togglePlanning=async(horse:Horse)=>{setPlanningSaving(horse.id);setListFeedback('');const value=horse.show_in_rider_planning!==true;try{const {data,error}=await supabase.from('horses').update({show_in_rider_planning:value}).eq('id',horse.id).select('id').single();if(error||!data)throw Error(error?.message||'No permission');setHorses(current=>current.map(h=>h.id===horse.id?{...h,show_in_rider_planning:value}:h));setListFeedback(value?'Added to planning board.':'Removed from planning selection; existing activities are preserved.')}catch(e){setListFeedback(e instanceof Error?e.message:'Could not save planning selection')}finally{setPlanningSaving(null)}}
+  const toggleWalker=async(horse:Horse)=>{setPlanningSaving(horse.id);setListFeedback('');try{const enabled=!horse.show_in_walker_planning;const r=await supabase.rpc('walker_set_enabled',{p_horse:horse.id,p_enabled:enabled});if(r.error)throw Error(r.error.message);setHorses(prev=>prev.map(h=>h.id===horse.id?{...h,show_in_walker_planning:enabled}:h));setListFeedback(enabled?'Added to daily walker planning.':'Removed from walker planning; previous sessions are retained.')}catch(e){setListFeedback(e instanceof Error?e.message:String(e))}finally{setPlanningSaving(null)}}
   const openHorseEdit = (horse: Horse) => setEditingHorse(horse)
 
   const saveHorseEdits = async (horse: Horse, values: HorseEditValues) => {
@@ -755,7 +758,7 @@ export default function HorsesTab({
           />
         </div>
 
-        <div className={styles.filters}><div className={styles.selectIcon}><HorseIcon kind="pin"/><select className={styles.filter} value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="All">All locations</option>{Array.from(new Set(horses.map(h=>h.moved_to_location||h.stable_location||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><div className={styles.selectIcon}><HorseIcon kind="horse"/><select className={styles.filter} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="All">All types</option>{Array.from(new Set(horses.map(h=>h.horse_type||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><label className={styles.planningSwitch}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label>
+        <div className={styles.filters}><div className={styles.selectIcon}><HorseIcon kind="pin"/><select className={styles.filter} value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="All">All locations</option>{Array.from(new Set(horses.map(h=>h.moved_to_location||h.stable_location||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><div className={styles.selectIcon}><HorseIcon kind="horse"/><select className={styles.filter} value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="All">All types</option>{Array.from(new Set(horses.map(h=>h.horse_type||'Unknown'))).sort().map(v=><option key={v}>{v}</option>)}</select></div><label className={styles.planningSwitch}><input type="checkbox" checked={planningOnly} onChange={e=>setPlanningOnly(e.target.checked)}/> Planning only ({horses.filter(h=>h.show_in_rider_planning===true&&h.active!==false).length})</label><label className={styles.planningSwitch}><input type="checkbox" checked={walkerOnly} onChange={e=>{setWalkerOnly(e.target.checked);setPage(0)}}/> Walker only ({horses.filter(h=>h.show_in_walker_planning&&h.active!==false).length})</label>
           <div className={styles.selectIcon}><HorseIcon kind="layers"/><select
             className={styles.filter}
             value={activeFilter}
@@ -809,6 +812,7 @@ export default function HorsesTab({
 
                 <div className={styles.rowActions} onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
                   <button type="button" className={styles.iconAction+' '+(horse.show_in_rider_planning===true?styles.planningOn:styles.planningOff)} aria-pressed={horse.show_in_rider_planning===true} title={horse.show_in_rider_planning===true?'Remove from planning':'Add to planning'} aria-label={horse.show_in_rider_planning===true?'Remove from planning':'Add to planning'} disabled={planningSaving!==null||horse.active===false} onClick={()=>void togglePlanning(horse)}><HorseIcon kind={horse.show_in_rider_planning===true?'calendar-check':'calendar-plus'}/></button>
+                  <button type="button" className={styles.iconAction+' '+(horse.show_in_walker_planning?styles.planningOn:styles.planningOff)} aria-pressed={horse.show_in_walker_planning} title={horse.show_in_walker_planning?'Remove from daily walker planning':'Add to daily walker planning'} aria-label={horse.show_in_walker_planning?'Remove from walker planning':'Add to walker planning'} disabled={planningSaving!==null||horse.active===false} onClick={()=>void toggleWalker(horse)}><HorseIcon kind="walker"/></button>
                   <button type="button" className={styles.iconAction} title="Move horse" aria-label="Move horse" onClick={()=>onMoveHorse?.(horse.id)}><HorseIcon kind="move"/></button>
                   <button type="button" className={styles.iconAction} title="Edit horse" aria-label="Edit horse" onClick={()=>openHorseEdit(horse)}><HorseIcon kind="edit"/></button>
                   <button type="button" className={styles.iconAction+' '+(horse.active===false?styles.planningOn:styles.removeAction)} title={horse.active===false?'Restore horse':'Remove from active list'} aria-label={horse.active===false?'Restore horse':'Remove from active list'} disabled={archivingHorseId===horse.id} onClick={()=>void(horse.active===false?restoreHorse(horse):archiveHorse(horse))}><HorseIcon kind={horse.active===false?'restore':'trash'}/></button>
@@ -829,7 +833,7 @@ export default function HorsesTab({
   )
 }
 
-function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar-check'||kind==='calendar-plus'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>{kind==='calendar-check'?<path d="m8 15 3 3 5-6"/>:<path d="M12 12v6M9 15h6"/>}</>:kind==='move'?<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>:kind==='edit'?<><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></>:kind==='trash'?<><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>:kind==='restore'?<><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
+function HorseIcon({kind}:{kind:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='search'?<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>:kind==='pin'?<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>:kind==='calendar-check'||kind==='calendar-plus'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>{kind==='calendar-check'?<path d="m8 15 3 3 5-6"/>:<path d="M12 12v6M9 15h6"/>}</>:kind==='walker'?<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m9 2h-7m-2 2v7M3 12h7"/></>:kind==='move'?<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>:kind==='edit'?<><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/></>:kind==='trash'?<><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></>:kind==='restore'?<><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></>:kind==='calendar'?<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>:kind==='mare'?<><circle cx="12" cy="8" r="5"/><path d="M12 13v9m-4-4h8"/></>:kind==='layers'?<><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></>:kind==='plus'?<path d="M12 5v14M5 12h14"/>:kind==='camera'?<><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></>:<><path d="M5 21v-8l5-8V2l5 4 3-1 3 8-4 3-5-3-3 8H5Z"/><circle cx="15.5" cy="9" r=".7"/>{kind==='young'&&<path d="m18 18 2 2 2-2"/>}</>}</svg>}
 function HorseEditDialog({
   horse,
   onClose,

@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {reviewWalkerMove} from '@/app/lib/walkerMoveReview'
 import {supabase} from '@/app/lib/supabaseClient'
 import {sendHorseIdAfterMove} from '@/app/lib/horseidDelivery'
 import './MoveDialog.css'
@@ -22,7 +23,7 @@ export default function MoveDialog({initialHorseId,onClose,onMoved}:{initialHors
  const full=Boolean(target?.capacity&&target.capacity>0&&occupancy+incoming>target.capacity)
  const cross=chosen.some(h=>assignments.some(a=>a.horse_id===h.id&&a.site_id!==site))
  function toggle(id:string){request.current=null;setSelected(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id])}
- async function submit(){if(lock.current||!target||!chosen.length||!incoming||full)return;lock.current=true;setBusy(true);setError('');try{request.current??=crypto.randomUUID();const {data,error}=await supabase.rpc('optimus_move_group',{p_horse_ids:chosen.map(h=>h.id),p_destination_unit:target.id,p_request_id:request.current});if(error)throw new Error(error.message);const mailNotice=await sendHorseIdAfterMove(request.current);setSuccess(String(data??0)+' horse(s) moved to '+(sites.find(s=>s.id===site)?.name||'')+' / '+target.name+mailNotice);onMoved()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{lock.current=false;setBusy(false)}}
+ async function submit(){if(lock.current||!target||!chosen.length||!incoming||full)return;lock.current=true;setBusy(true);setError('');try{request.current??=crypto.randomUUID();const decisions=await reviewWalkerMove(chosen.map(h=>h.id),target.id);const {data,error}=await supabase.rpc('optimus_move_group_walker',{p_horse_ids:chosen.map(h=>h.id),p_destination_unit:target.id,p_request_id:request.current,p_walker_choices:decisions});if(error)throw new Error(error.message);const mailNotice=await sendHorseIdAfterMove(request.current);setSuccess(String(data??0)+' horse(s) moved to '+(sites.find(s=>s.id===site)?.name||'')+' / '+target.name+mailNotice);onMoved()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{lock.current=false;setBusy(false)}}
  return <dialog ref={dialog} className="om-dialog" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}><div className="om-head"><div><small>OPTIMUS MANAGER</small><h2>Move horses</h2></div><button aria-label="Close" disabled={busy} onClick={onClose}>×</button></div>
  {error&&<p role="alert" className="om-error">{error}</p>}
  {success?<div className="om-success"><h3>Done</h3><p>{success}</p><button onClick={onClose}>Close</button></div>:<>

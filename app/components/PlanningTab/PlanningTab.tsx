@@ -30,13 +30,6 @@ type HorseRow = {
   horse_type: string | null
 }
 
-type StaffRow = {
-  id: string
-  name: string
-  role: string | null
-  active: boolean | null
-}
-
 type Horse = {
   id: string
   name: string
@@ -97,7 +90,7 @@ type ActiveDrag =
   | DragDayAssignmentData
   | null
 
-const STAFF_RIDER_NAMES = ['Terry', 'Lenne', 'Alessia', 'Lot', 'Nette']
+const STAFF_RIDER_NAMES = ['Terry', 'Dimme', 'Lenne', 'Nette']
 const RIDE_TYPES: RideType[] = ['Flatwork', 'Showjumping', 'Lunging']
 const DEFAULT_RIDE_MINUTES = 40
 const CHANGE_MINUTES = 10
@@ -106,7 +99,7 @@ function getColor(name: string) {
   const key = name.toLowerCase()
   if (key === 'terry') return 'terry'
   if (key === 'lenne') return 'lenne'
-  if (key === 'alessia') return 'alessia'
+  if (key === 'dimme' || key === 'alessia') return 'alessia'
   if (key === 'lot') return 'rider1'
   if (key === 'nette' || key === 'zanna') return 'rider2'
   return 'rider1'
@@ -447,38 +440,8 @@ export default function PlanningTab() {
   }, [weekDates])
 
   async function loadStaff() {
-    const { data, error } = await supabase
-      .from('staff')
-      .select('id,name,role,active')
-      .eq('active', true)
-      .order('name', { ascending: true })
-
-    if (error) {
-      console.error('Load staff error:', error)
-      setRiders([
-        { id: 'Terry', name: 'Terry', color: 'terry' },
-        { id: 'Lenne', name: 'Lenne', color: 'lenne' },
-        { id: 'Alessia', name: 'Alessia', color: 'alessia' },
-        { id: 'Lot', name: 'Lot', color: 'rider1' },
-        { id: 'Nette', name: 'Nette', color: 'rider2' },
-        { id: 'NO RIDER', name: 'NO RIDER', color: 'norider', isNoRider: true },
-      ])
-      return
-    }
-
-    const staffRows = (data as StaffRow[] | null) ?? []
-
-    const mappedStaff: Rider[] = staffRows
-      .filter((person) => STAFF_RIDER_NAMES.includes(person.name))
-      .map((person) => ({
-        id: person.name,
-        name: person.name,
-        color: getColor(person.name),
-      }))
-
     setRiders([
-      ...mappedStaff,
-      ...(!mappedStaff.some(r => r.id === 'Nette') ? [{ id: 'Nette', name: 'Nette', color: 'rider2' }] : []),
+      ...STAFF_RIDER_NAMES.map(name => ({id: name, name, color: getColor(name)})),
       { id: 'NO RIDER', name: 'NO RIDER', color: 'norider', isNoRider: true },
     ])
   }

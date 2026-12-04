@@ -72,3 +72,62 @@
  .os-print-roster td small{display:block;font-size:9pt}
  .os-print-roster td b{font-size:10pt;white-space:nowrap}
 }
+
+/* Approved staff planning dashboard */
+.os-approved-planning{font-family:inherit;font-size:13px;color:#161719}
+.os-plan-icon{width:19px;height:19px;flex-shrink:0;vertical-align:middle}
+.os-approved-planning .os-head h1{display:flex;align-items:center;gap:12px;font-size:32px;font-weight:800;letter-spacing:-.045em}
+.os-approved-planning .os-head h1 svg{width:32px;height:32px}
+.os-approved-planning .os-head p{margin-left:44px}
+.os-approved-planning .os-head{margin-bottom:14px}
+.os-approved-planning button,.os-approved-planning a{font-weight:600}
+.os-approved-planning .os-actions button,.os-approved-planning .os-toolbar button{display:inline-flex;align-items:center;gap:7px;min-height:36px;border-radius:8px}
+.os-approved-planning .os-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0}
+.os-approved-planning .os-days button{min-height:36px;font-weight:700;border-radius:8px;background:#fafafa}
+.os-approved-planning .os-days button.selected{background:#18191b}
+.os-approved-planning .os-plan-metrics{gap:20px;margin:16px 0;align-items:center}
+.os-plan-metrics b{display:flex;align-items:center;gap:7px;font-size:12px}
+.os-plan-metrics .os-plan-icon{width:20px;height:20px}
+.os-approved-planning .os-timeline-layout{grid-template-columns:minmax(0,1fr) 286px;gap:18px}
+.os-approved-planning .os-timeline-scroll{max-height:calc(100vh - 185px);border-radius:11px}
+.os-approved-planning .os-timeline{min-width:100%}
+.os-approved-planning .os-worker-head{height:56px;display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f4f4f5}
+.os-approved-planning .os-worker-head b{font-size:14px;font-weight:800}
+.os-approved-planning .os-worker-head small{font-size:11px;color:#45474a;margin-top:1px}
+.os-worker-initial{display:grid;place-items:center;min-width:37px;height:33px;border:1px solid #0001;border-radius:7px;font-weight:800;font-size:15px}
+.os-approved-planning .os-time-head{height:56px;display:grid;place-items:center;padding:0;font-weight:700;background:#f4f4f5}
+.os-approved-planning .os-times span{font-size:11px;color:#242528;font-variant-numeric:tabular-nums;transform:translateY(-1px)}
+.os-approved-planning .os-slot.unavailable{background:#f6f6f7}
+.os-approved-planning .os-slot:nth-child(2n){border-bottom:1px solid #dedfe1}
+.os-approved-planning .os-slot:nth-child(4n){border-bottom:1px solid #cdd0d3}
+.os-approved-planning .os-block.package{display:flex;flex-direction:column;left:4px;right:4px;padding:5px 8px;border:1px solid #0002;border-radius:8px;line-height:1.28;min-height:0;box-shadow:0 1px 2px #0000000a}
+.os-approved-planning .os-block.package:hover{outline:2px solid #0004;z-index:3}
+.os-block-heading{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.os-block-heading>div{min-width:0;flex:1}
+.os-approved-planning .os-block-heading strong{font-size:13px;font-weight:800;white-space:normal;overflow-wrap:anywhere}
+.os-approved-planning .os-block-heading small{font-size:11px;font-weight:500;white-space:normal}
+.os-block-heading svg{width:18px;height:18px;margin-top:1px}
+.os-block-checklist{display:grid;gap:3px;margin:7px 0 0 25px;overflow:hidden}
+.os-block-checklist>div{display:flex;gap:5px;align-items:flex-start;font-size:11px;line-height:1.25}
+.os-check-square{width:10px;height:10px;border:1px solid currentColor;border-radius:2px;flex-shrink:0;margin-top:2px}
+.os-block-footer{font-size:11px;font-weight:600;margin-top:auto;padding-top:5px}
+.os-break-block{position:absolute;left:4px;right:4px;display:flex;gap:8px;align-items:center;background:#e6e7e9;border:1px solid #d5d7da;border-radius:7px;padding:3px 8px;overflow:hidden;pointer-events:none;z-index:1}
+.os-break-block b,.os-break-block small{display:block;font-size:11px;line-height:1.2}
+.os-break-block svg{width:18px;height:18px}
+.os-plan-side{display:grid;gap:12px;min-width:0}
+.os-approved-planning .os-pool{max-height:none;padding:14px;border-radius:12px;overflow:visible}
+.os-approved-planning .os-pool h3{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:800;letter-spacing:-.025em;margin-bottom:12px}
+.os-location-tabs{display:grid;gap:5px}
+.os-approved-planning .os-location-tabs button{display:flex;align-items:center;gap:9px;text-align:left;width:100%;border-radius:7px;padding:7px 9px}
+.os-location-tabs small{margin-left:auto;font-size:11px}
+.os-location-tabs .os-plan-icon{width:18px;height:18px}
+.os-approved-planning .os-routine-row{display:grid;grid-template-columns:12px 43px 18px minmax(0,1fr) 15px;align-items:center;gap:7px;text-align:left;border:0;border-bottom:1px solid #ececee;border-radius:0;padding:8px 0;width:100%;font-size:11px;position:relative}
+.os-routine-row:last-child{border-bottom:0}
+.os-routine-dot{width:9px;height:9px;border:2px solid #242528;border-radius:50%;background:white;z-index:1}
+.os-routine-status{width:14px;height:14px;border:1px solid #929497;border-radius:3px;text-align:center;line-height:13px}
+.os-routine-status.checked{background:#18191b;color:white;border-color:#18191b}
+.os-location-info>div{display:flex;align-items:center;gap:10px;border-bottom:1px solid #eee;padding:10px 0;font-size:12px}
+.os-location-info>div:last-child{border-bottom:0}
+@media(min-width:1500px){.os-approved-planning .os-timeline-layout{grid-template-columns:minmax(0,1fr) 305px}.os-approved-planning .os-block-heading strong{font-size:14px}}
+@media(max-width:1100px){.os-approved-planning .os-timeline-layout{grid-template-columns:minmax(0,1fr) 240px;gap:10px}.os-approved-planning .os-plan-metrics{gap:10px}}
+@media(max-width:760px){.os-approved-planning .os-timeline-layout{grid-template-columns:1fr}.os-approved-planning .os-days{display:flex;overflow:auto;flex-wrap:nowrap}.os-approved-planning .os-days button{white-space:nowrap}.os-plan-side{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}

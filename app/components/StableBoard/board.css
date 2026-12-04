@@ -331,3 +331,64 @@
 .sb .sb-weekly .sb-remark-btn span{display:none!important}
 .sb .sb-weekly .sb-remark-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;overflow:hidden}
 .sb .sb-weekly .sb-remark-btn svg{display:block;width:11px;height:11px;flex-shrink:0}
+
+/* Readable manager planning; the physical Stable Board/kiosk layout stays unchanged. */
+.sb.sb-readable-planning{font-size:14px;line-height:1.35}
+.sb.sb-readable-planning header strong{font-size:24px}
+.sb.sb-readable-planning .sb-brand>span{font-size:11px}
+.sb.sb-readable-planning header button,.sb.sb-readable-planning header a,.sb.sb-readable-planning .sb-tools button{font-size:13px;min-height:33px}
+.sb.sb-readable-planning .sb-week-range,.sb.sb-readable-planning .sb-tools label,.sb.sb-readable-planning .sb-pending-summary{font-size:12px}
+.sb.sb-readable-planning .sb-mode{font-size:11px}
+.sb.sb-readable-planning .sb-tools .sb-summary>span{font-size:12px}
+.sb.sb-readable-planning .sb-tools .sb-summary>span b{font-size:16px}
+.sb.sb-readable-planning h2{font-size:13px;min-height:40px}
+.sb.sb-readable-planning h2 small{font-size:12px}
+.sb.sb-readable-planning .sb-weekly table{min-width:1050px;font-size:13px}
+.sb.sb-readable-planning .sb-weekly th:first-child{width:154px}
+.sb.sb-readable-planning .sb-weekly thead th{height:44px}
+.sb.sb-readable-planning .sb-weekly thead th button{font-size:13px;min-height:36px}
+.sb.sb-readable-planning .sb-weekly thead th small{font-size:11px}
+.sb.sb-readable-planning .sb-weekly thead tr.sb-load-heading th{font-size:15px;padding:4px}
+.sb.sb-readable-planning .sb-weekly thead tr.sb-load-heading th:first-child{font-size:11px}
+.sb.sb-readable-planning .sb-weekly thead tr.sb-load-row th{padding:3px 4px}
+.sb.sb-readable-planning .sb-load-name{font-size:13px;font-weight:700}
+.sb.sb-readable-planning .sb-weekly .sb-load-count{font-size:14px}
+.sb.sb-readable-planning .sb-initial{background:hsl(var(--sb-hue) var(--sb-sat) 30%);min-width:26px;height:24px;font-size:12px;font-weight:850;letter-spacing:.025em;padding:0 4px}
+.sb.sb-readable-planning .sb-weekly tbody .sb-horse-row-name{height:auto;min-height:30px}
+.sb.sb-readable-planning .sb-weekly tbody .sb-horse-row-name>span{font-size:13px;font-weight:700;color:#20242b}
+.sb.sb-readable-planning .sb-weekly tbody .sb-cell{min-height:30px;gap:4px;flex-direction:column;align-items:stretch}
+.sb.sb-readable-planning:not(.sb-compact) .sb-weekly tbody .sb-cell{min-height:40px}
+.sb.sb-readable-planning .sb-weekly .sb-week-entry{height:auto;min-height:30px;width:100%;max-width:100%;align-items:stretch}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip-wrap{height:auto;flex:1 1 auto;min-width:0}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip{height:auto;min-height:30px;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:3px 4px;padding:3px 19px 3px 4px;white-space:normal}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip-meta{font-size:12px;gap:4px;font-weight:800;letter-spacing:0;flex-shrink:0;color:#24282e}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip-meta .sb-initial{min-width:25px;height:22px;font-size:12px;font-weight:850}
+.sb.sb-readable-planning .sb-weekly tbody .sb-task-clock{gap:3px;font-size:12px;flex-shrink:0}
+.sb.sb-readable-planning .sb-weekly tbody .sb-task-clock strong{font-size:12px;font-weight:750}
+.sb.sb-readable-planning .sb-weekly tbody .sb-task-clock .sb-clock-symbol{width:13px;height:14px;font-size:13px}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip-wrap>.sb-remark-btn{top:5px;right:2px;height:20px;min-height:20px;width:15px;min-width:15px}
+.sb.sb-readable-planning .sb-weekly .sb-remark-btn svg{width:13px;height:13px}
+.sb.sb-readable-planning .sb-weekly .sb-restriction-label{font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.sb.sb-readable-planning .sb-weekly .sb-approve{font-size:11px;min-height:24px;height:auto;align-self:center}
+.sb.sb-readable-planning .sb-palette-filters input:not([type=checkbox]){font-size:13px;min-height:34px}
+.sb.sb-readable-planning .sb-palette-filters p,.sb.sb-readable-planning .sb-palette-filters small{font-size:12px}
+.sb.sb-readable-planning .sb-person-tabs button{font-size:12px;min-height:31px}
+.sb.sb-readable-planning .sb-person-tabs .sb-initial{min-width:25px;height:23px;font-size:12px}
+.sb.sb-readable-planning .sb-template-group h3{font-size:15px;gap:6px}
+.sb.sb-readable-planning .sb-palette-load{font-size:11px}
+.sb.sb-readable-planning .sb-template{min-height:30px;padding:4px 6px}
+.sb.sb-readable-planning .sb-template strong{font-size:12px}
+.sb.sb-readable-planning .sb-queue-heading,.sb.sb-readable-planning .sb-queue-empty{font-size:11px}
+.sb.sb-readable-planning .sb-queue-row{min-height:30px;padding:3px 4px;border:1px solid #e1e4e7}
+.sb.sb-readable-planning .sb-queue-name{font-size:13px;flex-wrap:wrap;gap:2px 6px;min-height:28px}
+.sb.sb-readable-planning .sb-queue-name small,.sb.sb-readable-planning .sb-queue-index{font-size:11px}
+.sb.sb-readable-planning .sb-queue-row .sb-task-clock strong{font-size:12px}
+.sb.sb-readable-planning .sb-queue-row .sb-clock-symbol{font-size:13px}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip.done,.sb.sb-readable-planning .sb-queue-row.done{background:#d7f0dc;border-color:#79ad84;border-left:3px solid #278244;color:#14532d;opacity:1}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip.overdue,.sb.sb-readable-planning .sb-queue-row.overdue{background:#fbd7d8;border-color:#dc8b8d;border-left:3px solid #be2833;color:#8f1721;opacity:1}
+.sb.sb-readable-planning .sb-chip.done .sb-chip-meta,.sb.sb-readable-planning .sb-queue-row.done .sb-queue-name,.sb.sb-readable-planning .sb-queue-row.done small,.sb.sb-readable-planning .sb-done-total,.sb.sb-readable-planning .sb-done-total b,.sb.sb-readable-planning .sb-chip.done .sb-task-clock,.sb.sb-readable-planning .sb-queue-row.done .sb-task-clock{color:#14532d}
+.sb.sb-readable-planning .sb-chip.overdue .sb-chip-meta,.sb.sb-readable-planning .sb-queue-row.overdue .sb-queue-name,.sb.sb-readable-planning .sb-queue-row.overdue small,.sb.sb-readable-planning .sb-late-total,.sb.sb-readable-planning .sb-late-total b,.sb.sb-readable-planning .sb-chip.overdue .sb-task-clock,.sb.sb-readable-planning .sb-queue-row.overdue .sb-task-clock{color:#941c26}
+.sb.sb-readable-planning .sb-weekly tbody .sb-chip.started:not(.overdue),.sb.sb-readable-planning .sb-queue-row.started:not(.overdue){background:#fff0d6;border-color:#d6b36f;border-left:3px solid #bf8a2c}
+.sb.sb-readable-planning .sb-late-mark{font-size:12px;font-weight:900;color:#a21c27;display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:16px;border:1px solid #d79195;border-radius:4px;line-height:1}
+.sb.sb-readable-planning .sb-queue-row.over{outline:2px solid #6c7d91}
+.sb.sb-readable-planning .sb-chip.done:hover,.sb.sb-readable-planning .sb-chip.overdue:hover{filter:brightness(.96)}

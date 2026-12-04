@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() { return [{source:'/walker-board',destination:'/walker-board.html'}]; }
 };
 
 export default nextConfig;

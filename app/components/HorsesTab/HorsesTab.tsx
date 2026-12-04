@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import styles from './HorsesTab.module.css'
+import {WalkerHorseProfile} from '../Walker/Walker'
 import {openMedicalFile} from '../VetTab/secureMedicalFile'
 
 type HorseType = 'Sport horse' | 'Young horse' | 'Foal' | 'Mare' | 'Mare with foal'
@@ -54,7 +55,7 @@ type MedicalXray={id:string;taken_on:string|null;note:string|null;xray_url:strin
 type MedicalDoc={id:string;filename:string;category:string;object_path:string;created_at:string}
 type MedicalData={cases:MedicalCase[];plans:MedicalPlan[];labs:MedicalLab[];xrays:MedicalXray[];docs:MedicalDoc[]}
 const emptyMedical:MedicalData={cases:[],plans:[],labs:[],xrays:[],docs:[]}
-const profileTabs=['Overview','Veterinary','Vaccinations','Deworming','Farrier','Treatments','Laboratory','X-rays & reports','Documents','Breeding & pregnancy']
+const profileTabs=['Overview','Veterinary','Vaccinations','Deworming','Farrier','Treatments','Laboratory','X-rays & reports','Documents','Breeding & pregnancy','Horse Walker']
 type HorseEditValues = Pick<Horse, 'name' | 'registered_name' | 'horse_number' | 'horse_type' | 'notes' | 'ueln' | 'microchip' | 'registered_sex' | 'birth_date' | 'sire_name' | 'dam_name' | 'damsire_name'>
 
 type Vaccination = {
@@ -637,6 +638,7 @@ export default function HorsesTab({
           <section className={styles.profilePanel}><h3>Breeding & treatments</h3><div className={styles.compactFact}><strong>Pregnancy</strong><span>{yesNo(selectedHorse.pregnant)}</span></div><div className={styles.compactFact}><strong>Current treatment plans</strong><span>{medicalLoading||medicalError?'—':medical.plans.filter(p=>!p.cancelled_at&&p.start_date<=new Date().toISOString().slice(0,10)&&p.end_date>=new Date().toISOString().slice(0,10)).length}</span></div><button className={styles.textAction} onClick={()=>setProfileTab('Treatments')}>View treatments →</button></section>
         </div>}
         {profileTab!=='Overview'&&<section className={styles.profilePanel}><div className={styles.profilePanelHeading}><h3>{profileTab}</h3><button className={styles.rowActionButton} onClick={()=>setProfileTab('Overview')}>Overview</button></div>
+        {profileTab==='Horse Walker'&&<WalkerHorseProfile horseId={selectedHorse.id}/>}
         {profileTab==='Veterinary'&&<><button className={styles.profileAddButton} onClick={()=>onVetQuickAction?.('Visits',selectedHorse.id)}>+ Add concern</button>{medical.cases.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.complaint}</strong><small>{formatDate(x.complaint_date)} · {x.is_done?'Resolved':x.case_status||'Open'}</small><p>{x.vet_comment}</p><p>{x.required_treatment}</p><small>Follow-up: {formatDate(x.followup_on)}</small></div>)}{!medical.cases.length&&!medicalLoading&&<p>No medical cases recorded.</p>}</>}
         {['Vaccinations','Deworming','Farrier'].includes(profileTab)&&careRows.filter(r=>profileTab==='Vaccinations'?r.menu==='Vaccinations':r.menu===profileTab).map(r=><div className={styles.medicalRow} key={r.id}><div className={styles.compactFact}><strong>{r.label}</strong><span>Next due: {formatDate(r.due)}</span><button className={styles.rowActionButton} onClick={()=>onVetQuickAction?.(r.menu,selectedHorse.id,r.vaccineType)}>+ Add record</button></div>{r.history.map(x=><div className={styles.compactFact} key={x.id}><strong>{formatDate(x.date)}</strong><span>{x.detail}</span><small>{x.notes}</small></div>)}</div>)}
         {profileTab==='Treatments'&&medical.plans.map(x=><div className={styles.medicalRow} key={x.id}><strong>{x.instructions}</strong><small>{formatDate(x.start_date)} – {formatDate(x.end_date)} · {x.authorized_by} · {x.cancelled_at?'Stopped':'Prescribed'}</small></div>)}

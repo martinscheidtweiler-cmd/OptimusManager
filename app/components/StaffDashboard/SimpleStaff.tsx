@@ -2,6 +2,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
 import {supabase} from '@/app/lib/supabaseClient'
 import StableBoard from '../StableBoard/StableBoard'
+import {WalkerPlanner} from '../Walker/Walker'
 import StaffManagement from './StaffManagement'
 import './simple-staff.css'
 type Worker={id:number;name:string;active:boolean}
@@ -22,7 +23,7 @@ const hours=(m:number)=>Number((m/60).toFixed(2))+'h'
 const statusNames:Record<string,string>={working:'Working',sick:'Sick',leave:'Leave',off:'Day off',other:'Absent'}
 const standard={availability:'working',start_time:'08:00',break_start:'12:00',break_end:'13:00',end_time:'17:00',note:''}
 const blankTemplate=(loc:string,kind:'fixed'|'extra')=>({title:'',location_id:loc,instructions:'',minutes:30,weekdays:[1,2,3,4,5],frequency:'weekly',anchor_date:today(),priority:2,min_workers:1,max_workers:1,scaling:'fixed',efficiency:.7,timed:true,active:true,task_kind:kind,preferred_time:null,deadline:null,occupancy_based:false,setup_minutes:0,per_horse_minutes:0,team_durations:{}} as Omit<Template,'id'>)
-export function PlanningHub(){const [view,setView]=useState<'rider'|'walker'|'staff'>('rider');return <section className="os-hub"><nav className="os-planning-nav">{([{id:'rider',label:'Rider planning'},{id:'walker',label:'Walker planning'},{id:'staff',label:'Staff planning'}] as const).map(v=><button key={v.id} className={view===v.id?'selected':''} onClick={()=>setView(v.id)}>{v.label}</button>)}</nav>{view==='staff'?<SimpleStaff key="timeline" section="timeline"/>:<StableBoard key={view} boardMode={view}/>}</section>}
+export function PlanningHub(){const [view,setView]=useState<'rider'|'walker'|'staff'>('rider');return <section className="os-hub"><nav className="os-planning-nav">{([{id:'rider',label:'Rider planning'},{id:'walker',label:'Walker planning'},{id:'staff',label:'Staff planning'}] as const).map(v=><button key={v.id} className={view===v.id?'selected':''} onClick={()=>setView(v.id)}>{v.label}</button>)}</nav>{view==='staff'?<SimpleStaff key="timeline" section="timeline"/>:view==='walker'?<WalkerPlanner/>:<StableBoard key={view} boardMode="rider"/>}</section>}
 export default function SimpleStaff({section}:{section:'roster'|'tasks'|'timeline'}){
  const [week,setWeek]=useState(mon(today())),[day,setDay]=useState(today()),[workers,setWorkers]=useState<Worker[]>([]),[locations,setLocations]=useState<Place[]>([]),[shifts,setShifts]=useState<Shift[]>([]),[templates,setTemplates]=useState<Template[]>([]),[tasks,setTasks]=useState<Task[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[advanced,setAdvanced]=useState(false),[loc,setLoc]=useState(''),[search,setSearch]=useState(''),[showInactive,setShowInactive]=useState(false),[shiftEdit,setShiftEdit]=useState<{worker:Worker;days:string[];values:typeof standard}|null>(null),[templateEdit,setTemplateEdit]=useState<{id?:string;values:Omit<Template,'id'>}|null>(null),[selected,setSelected]=useState<Drag|null>(null),[employee,setEmployee]=useState<{id?:number;name:string;active:boolean}|null>(null),[taskDetail,setTaskDetail]=useState<Task|null>(null)
  const guard=useRef(false),version=useRef(0);const days=Array.from({length:7},(_,i)=>add(week,i))

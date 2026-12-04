@@ -1,0 +1,1 @@
+Deployment trigger after Vercel reconnection — dashboard, horse profiles and navigation.

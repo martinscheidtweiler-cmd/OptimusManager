@@ -9,7 +9,7 @@ const isRestriction=(a:string)=>restrictions.includes(a)
 const blockedBy=(a:string)=>['Flatwork','Jumping','Hack','Competition'].includes(a)?'No Riding':['Paddock','Field'].includes(a)?'No Paddock':a==='Walker'?'No Walker':''
 const activities=['Walker','Flatwork','Jumping','Lunging','Field','Paddock','Hack','Handwalk','Competition','Vet','Farrier','Rest','Other']
 const activityCodes:Record<string,string>={Walker:'WALKER',Flatwork:'FLAT',Jumping:'JUMP',Lunging:'LUNGE',Field:'FIELD',Paddock:'PAD',Hack:'HACK',Handwalk:'HWALK',Competition:'SHOW',Vet:'VET',Farrier:'FAR',Rest:'REST',Other:'OTHER','No Riding':'✕ NO RIDING','No Paddock':'✕ NO PADDOCK','No Walker':'✕ NO WALKER'}
-const hues:Record<string,number>={terry:218,dimme:192,lenne:151,zanna:282,barat:28,dries:215,alessia:337,lot:187,martin:355,sofia:52}
+const hues:Record<string,number>={terry:218,dimme:192,lenne:151,zanna:282,nette:282,barat:28,dries:215,alessia:337,lot:187,martin:355,sofia:52}
 function initials(name:string){const parts=name.trim().split(/\s+/);return (parts.length>1?parts.map(p=>p[0]).slice(0,3).join(''):name.slice(0,2)).toUpperCase()}
 function personHue(p?:Person){if(!p?.id)return 0;return hues[p.name.toLowerCase()]??Array.from(p.id).reduce((a,x)=>(a*31+x.charCodeAt(0))%360,0)}
 function tone(p?:Person,activity?:string):React.CSSProperties{const hue=personHue(p),sat=p?.id?65:0;const shade:Record<string,number>={Jumping:79,Flatwork:87,Lunging:83,Walker:94,Field:96,Paddock:92,Hack:85,Handwalk:91,Competition:76,Vet:89,Farrier:88,Rest:97,Other:90};return {'--sb-hue':hue,'--sb-sat':sat+'%','--sb-light':(shade[activity||'']??92)+'%'} as React.CSSProperties}
@@ -84,7 +84,7 @@ export default function StableBoard({kiosk=false,boardMode='all'}:{kiosk?:boolea
  const showPlanner=!kiosk||unlock
  const palette=showPlanner
  const canEdit=canPlan&&(draft||(!kiosk&&role==='admin'))
- const boardOrder=['terry','dimme','lenne','zanna','barat','sofia','martin','sandro']
+ const boardOrder=['terry','dimme','lenne','nette','barat','sofia','martin','sandro']
  const boardPeople=people.filter(p=>boardOrder.includes(p.name.trim().toLowerCase())).sort((a,b)=>boardOrder.indexOf(a.name.trim().toLowerCase())-boardOrder.indexOf(b.name.trim().toLowerCase()))
  const personById=new Map(people.map(p=>[p.id,p]))
  const combinedItems=[...items,...localDraft]; const visible=combinedItems.filter(i=>inBoard(i)&&(showPlanner&&canPlan?true:i.published!==draft))
@@ -130,13 +130,13 @@ export default function StableBoard({kiosk=false,boardMode='all'}:{kiosk?:boolea
  
  const dailyPeople=workItems.some(i=>!i.person_id||!boardPeople.some(p=>p.id===i.person_id))?[{id:'',name:'Unassigned',role:''},...boardPeople]:boardPeople
  function templateActivities(p:Person){if(boardMode==='walker')return p.id?['Walker']:['No Walker'];return originalTemplateActivities(p).filter(a=>boardMode==='all'||a!=='Walker')}
- function originalTemplateActivities(p:Person){const name=p.name.trim().toLowerCase();if(!p.id)return restrictions;if(['terry','dimme'].includes(name))return ['Jumping','Flatwork','Competition','Lunging','Other'];if(['lenne','zanna'].includes(name))return ['Flatwork','Lunging','Walker','Handwalk','Other'];if(['barat','sofia','martin','sandro'].includes(name))return ['Lunging','Walker','Handwalk','Field','Other'];return ['Walker','Field','Paddock','Handwalk','Vet','Other']}
+ function originalTemplateActivities(p:Person){const name=p.name.trim().toLowerCase();if(!p.id)return restrictions;if(['terry','dimme'].includes(name))return ['Jumping','Flatwork','Competition','Lunging','Other'];if(['lenne','nette'].includes(name))return ['Flatwork','Lunging','Walker','Handwalk','Other'];if(['barat','sofia','martin','sandro'].includes(name))return ['Lunging','Walker','Handwalk','Field','Other'];return ['Walker','Field','Paddock','Handwalk','Vet','Other']}
  const available=horses.filter(h=>h.show_in_rider_planning===true&&!dailyItems.some(i=>i.horse_id===h.id&&i.published&&['Flatwork','Jumping','Lunging','Hack','Competition','No Riding'].includes(i.activity))).sort((a,b)=>horseDisplayName(a).localeCompare(horseDisplayName(b)))
  const extraOptions=templateActivities(boardPeople.find(p=>p.id===extraPerson)||{id:'',name:'',role:''}).filter(a=>['Flatwork','Jumping','Lunging'].includes(a))
  function returnProposal(){if(localDraft.length&&!confirm('Discard unsaved changes and return?'))return;setLocalDraft([]);setUnlock(false);setDraft(false);setDay(today());setSelected([]);setTemplateSelected(false);setEditing(null);setRemarkItem(null)}
  async function saveProposal(){if(!localDraft.length||busy)return;setBusy(true);setError('');try{const r=await supabase.from('stable_board_items').upsert(localDraft.map(i=>({horse_id:i.horse_id,day:i.day,activity:i.activity,person_id:i.person_id,published:false,sort_order:i.sort_order,remark:i.remark})),{onConflict:'horse_id,day,activity,published',ignoreDuplicates:true});if(r.error)throw new Error(r.error.message);setLocalDraft([]);await load(true)}catch(e){setError(e instanceof Error?e.message:'Save failed')}finally{setBusy(false)}}
  function quickAssign(a:string){if(!extra||!extraPerson||!extraOptions.includes(a)||busy||day!==today())return;void mutate(()=>supabase.rpc('stable_board_quick_assign',{p_horse:extra,p_person:extraPerson,p_activity:a}));setExtra('');setExtraPerson('')}
- function canTransfer(i:Item,p:Person){const n=p.name.trim().toLowerCase();return !!p.id&&p.id!==i.person_id&&(!['Jumping','Competition','Hack'].includes(i.activity)||['terry','dimme'].includes(n))&&(i.activity!=='Flatwork'||['terry','dimme','lenne','zanna'].includes(n))}
+ function canTransfer(i:Item,p:Person){const n=p.name.trim().toLowerCase();return !!p.id&&p.id!==i.person_id&&(!['Jumping','Competition','Hack'].includes(i.activity)||['terry','dimme'].includes(n))&&(i.activity!=='Flatwork'||['terry','dimme','lenne','nette'].includes(n))}
  function transfer(i:Item,p:Person){if(busy||day!==today()||i.state!=='planned'||!canTransfer(i,p))return;void mutate(()=>supabase.rpc('stable_board_transfer',{p_id:i.id,p_person:p.id}));setMoving(null)}
  function selectTemplate(p:Person,a:string){if(removeMode)return;setPerson(p.id);setActivity(a);setTemplateSelected(true)}
  

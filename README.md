@@ -58,3 +58,5 @@ The old independently deployed app and the old Manager deployment are not author
 <!-- Deploy manager headerless navigation and Farrier redesign d8386b4. -->
 
 <!-- Deploy unified Veterinary management module 97341af. -->
+
+<!-- Deployment trigger: staff roster, planning and task library, 2026-12-04. -->

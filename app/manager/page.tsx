@@ -12,11 +12,10 @@ import MoveDialog from '@/app/components/MoveDialog/MoveDialog'
 import PlaceTab from '@/app/components/PlaceTab/PlaceTab'
 import FarrierTab from '@/app/components/FarrierTab/FarrierTab'
 
-import StableBoard from '@/app/components/StableBoard/StableBoard'
-import StaffManagement from '@/app/components/StaffDashboard/StaffManagement'
+import SimpleStaff, {PlanningHub} from '@/app/components/StaffDashboard/SimpleStaff'
 import './desktop.css'
 
-type Module = 'Today'|'Horses'|'Vet'|'Place'|'Earth'|'Farrier'|'Stock'|'Staff'|'Planning'
+type Module = 'Today'|'Horses'|'Vet'|'Place'|'Earth'|'Farrier'|'Stock'|'Staff'|'Planning'|'Tasks'
 type VetQuickRequest={menu:'Vaccinations'|'Deworming'|'Visits';horseId:string;vaccineType?:'flu_tetanus'|'rhino'}
 type NavItem = {key:Module;label:string;symbol:string}
 const modules:NavItem[]=[
@@ -28,6 +27,7 @@ const modules:NavItem[]=[
  {key:'Farrier',label:'Hoefsmid',symbol:'∷'},
  {key:'Staff',label:'Personeel',symbol:'▥'},
  {key:'Planning',label:'Planning',symbol:'▦'},
+ {key:'Tasks',label:'Taken',symbol:'☷'},
 ]
 const validModules=new Set<Module>(modules.map(m=>m.key))
 
@@ -104,7 +104,7 @@ export default function ManagerModules(){
  async function signOut(){await supabase.auth.signOut();window.location.replace('/manager')}
  const mobileMoreActive=!(['Today','Horses','Vet'] as Module[]).includes(active)
  const mobilePrimary=modules.filter(m=>['Today','Horses','Vet'].includes(m.key))
- const mobileSecondary=modules.filter(m=>['Place','Earth','Farrier','Stock','Staff','Planning'].includes(m.key))
+ const mobileSecondary=modules.filter(m=>['Place','Earth','Farrier','Stock','Staff','Planning','Tasks'].includes(m.key))
 
  function renderModule(){
   switch(active){
@@ -115,8 +115,9 @@ export default function ManagerModules(){
    case 'Earth':return <EarthTab key={moveVersion}/>
    case 'Farrier':return <FarrierTab key={farrierKey} initialHorseId={farrierInitialHorseId || undefined}/>
    case 'Stock':return <VetTab initialSection="Medicine stock"/>
-   case 'Staff':return <StaffManagement/>
-   case 'Planning':return <StableBoard/>
+   case 'Staff':return <SimpleStaff key="roster" section="roster"/>
+   case 'Planning':return <PlanningHub/>
+   case 'Tasks':return <SimpleStaff key="tasks" section="tasks"/>
   }
  }
  if(!ready)return <main className="td-loading">Optimus wordt geladen…</main>

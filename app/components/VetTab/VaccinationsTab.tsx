@@ -38,7 +38,7 @@ type SummaryRow = {
   passportUpdatedAt: string | null
 }
 
-type FilterType = 'all' | 'urgent' | 'passport' | 'flu' | 'rhino'
+type FilterType = 'overdue' | 'due-soon' | 'all' | 'urgent' | 'passport' | 'flu' | 'rhino'
 
 type ProductOption = {
   id: string
@@ -500,6 +500,8 @@ export default function VaccinationsTab({ onBack, initialHorseId, initialType = 
       const fluStatus = getStatus(row.fluLast)
       const rhinoStatus = getStatus(row.rhinoLast)
 
+      if (filter === 'overdue') return fluStatus === 'overdue' || rhinoStatus === 'overdue'
+      if (filter === 'due-soon') return ![fluStatus,rhinoStatus].includes('overdue') && [fluStatus,rhinoStatus].includes('due-soon')
       if (filter === 'urgent') {
         return (
           fluStatus === 'overdue' ||
@@ -654,28 +656,7 @@ export default function VaccinationsTab({ onBack, initialHorseId, initialType = 
         </div>
       </div>
 
-      <div className="vacc-stats">
-        <div className="vacc-stat-card">
-          <span className="vacc-stat-label">Active horses</span>
-          <strong>{stats.total}</strong>
-        </div>
-
-        <div className="vacc-stat-card urgent">
-          <span className="vacc-stat-label">Overdue</span>
-          <strong>{stats.overdue}</strong>
-        </div>
-
-        <div className="vacc-stat-card warning">
-          <span className="vacc-stat-label">Due soon</span>
-          <strong>{stats.dueSoon}</strong>
-        </div>
-
-        <div className="vacc-stat-card neutral">
-          <span className="vacc-stat-label">Passport updates needed</span>
-          <strong>{stats.passportUpdatesNeeded}</strong>
-        </div>
-      </div>
-
+      <div className="vacc-stats vm-preventive-stats">{[{label:'Due soon',n:stats.dueSoon,filter:'due-soon' as FilterType},{label:'Overdue',n:stats.overdue,filter:'overdue' as FilterType},{label:'Passport updates needed',n:stats.passportUpdatesNeeded,filter:'passport' as FilterType},{label:'Active horses',n:stats.total,filter:'all' as FilterType}].map(m=><button type="button" key={m.label} className="vacc-stat-card" onClick={()=>setFilter(m.filter)}><strong>{loading?'—':m.n}</strong><span className="vacc-stat-label">{m.label}</span><span className="vm-preventive-arrow">›</span></button>)}</div>
       {loadError && <div className="care-alert" role="alert"><span>{loadError}</span><button type="button" onClick={() => void loadData()}>Try again</button></div>}
 
       <div className="vacc-toolbar">
@@ -683,7 +664,7 @@ export default function VaccinationsTab({ onBack, initialHorseId, initialType = 
           <button className={`vacc-filter-btn ${filter === 'all' ? 'active' : ''}`} type="button" onClick={() => setFilter('all')}>
             All
           </button>
-          <button className={`vacc-filter-btn ${filter === 'urgent' ? 'active' : ''}`} type="button" onClick={() => setFilter('urgent')}>
+          <button className={`vacc-filter-btn ${filter === 'due-soon' ? 'active' : ''}`} type="button" onClick={()=>setFilter('due-soon')}>Due soon</button><button className={`vacc-filter-btn ${filter === 'overdue' ? 'active' : ''}`} type="button" onClick={()=>setFilter('overdue')}>Overdue</button><button className={`vacc-filter-btn ${filter === 'urgent' ? 'active' : ''}`} type="button" onClick={() => setFilter('urgent')}>
             Urgent
           </button>
           <button className={`vacc-filter-btn ${filter === 'passport' ? 'active' : ''}`} type="button" onClick={() => setFilter('passport')}>
@@ -727,7 +708,7 @@ export default function VaccinationsTab({ onBack, initialHorseId, initialType = 
         </div>
       )}
 
-      <div className="vacc-table-wrap">
+      <div className="vm-preventive-grid"><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>{filter==='all'?'All horses':filter==='overdue'?'Overdue vaccinations':filter==='due-soon'?'Due soon':'Filtered horses'}</h3><p>Recorded vaccination dates and passport status.</p></div></div><div className="vacc-table-wrap">
         <div className="vacc-table vacc-list">
           <div className="vacc-row vacc-head vacc-list-head">
             <div>Horse</div>
@@ -1018,6 +999,7 @@ export default function VaccinationsTab({ onBack, initialHorseId, initialType = 
           )}
         </div>
       </div>
+</section><aside className="vm-preventive-side"><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>Vaccination follow-up</h3><p>Based on recorded due dates.</p></div></div><div className="vm-dash-list"><button onClick={()=>setFilter('overdue')}><span><b>Overdue</b><small>Review recorded dates</small></span><strong>{stats.overdue}</strong> →</button><button onClick={()=>setFilter('due-soon')}><span><b>Due soon</b><small>Within {DUE_SOON_DAYS} days</small></span><strong>{stats.dueSoon}</strong> →</button><button onClick={()=>setFilter('passport')}><span><b>Passport updates</b></span><strong>{stats.passportUpdatesNeeded}</strong> →</button></div></section><section className="vm-dash-panel"><div className="vm-dash-heading"><div><h3>Recent registrations</h3><p>Latest recorded administrations.</p></div><button onClick={()=>setShowAllHistory(true)}>History</button></div><div className="vm-dash-list">{allHistoryRecords.slice(0,5).map(r=><button key={r.id} onClick={()=>{setFilter('all');setSearch('');toggleHorseHistory(r.horse_id)}}><span><b>{horses.find(h=>h.id===r.horse_id)?.name||'Horse'}</b><small>{r.product_name||'Vaccination'} · {formatDate(r.administered_on)}</small></span> →</button>)}</div></section></aside></div>
     </div>
   )
 }

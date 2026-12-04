@@ -350,7 +350,7 @@ export default function HorsesTab({
 
       return matchesSearch && matchesActive && (!planningOnly || horse.show_in_rider_planning===true) && (!walkerOnly || horse.show_in_walker_planning===true) && (locationFilter==='All'||(horse.moved_to_location||horse.stable_location||'Unknown')===locationFilter) && (typeFilter==='All'||(horse.horse_type||'Unknown')===typeFilter)
     })
-  }, [horses, search, activeFilter, planningOnly,locationFilter,typeFilter])
+  }, [horses, search, activeFilter, planningOnly,walkerOnly,locationFilter,typeFilter])
 
   const selectedHorse = useMemo(() => {
     return horses.find((horse) => horse.id === selectedHorseId) || null
